@@ -656,7 +656,18 @@ input {
     border-radius: 4px;
     background-color: rgba(255, 255, 255, 0.25);
 }
+.progress > div.seekable {
+    position: relative;
+    cursor: pointer;
+}
+/* Enlarge the clickable area without changing the look of the bar. */
+.progress > div.seekable::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+}
 .progress > div > div {
+    pointer-events: none;
     width: 16px;
     height: 16px;
     border-radius: 8px;

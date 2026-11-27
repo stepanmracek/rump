@@ -15,6 +15,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/control/pause", get(controls::control_pause))
         .route("/control/prev", get(controls::control_prev))
         .route("/control/next", get(controls::control_next))
+        .route("/control/seek", get(controls::control_seek))
         .route("/control/toggle_repeat", get(controls::toggle_repeat))
         .route("/control/toggle_random", get(controls::toggle_random))
         .route("/playlist", get(playlist::get_playlist))

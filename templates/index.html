@@ -18,7 +18,7 @@
     <span>{{error}}</span>
 </body>
 {% when None %}
-<body hx-ws="connect:/status" hx-ext="morph">
+<body hx-ws="connect:/status">
     {{tabs|e("none")}}
 
     <style id="background-tint">

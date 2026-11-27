@@ -290,6 +290,17 @@ impl Mpd {
         Ok(())
     }
 
+    pub async fn seek(&self, position: std::time::Duration) -> Result<()> {
+        self.client
+            .read()
+            .await
+            .command(mpd_client::commands::Seek(
+                mpd_client::commands::SeekMode::Absolute(position),
+            ))
+            .await?;
+        Ok(())
+    }
+
     pub async fn play(&self) -> Result<()> {
         self.client
             .read()

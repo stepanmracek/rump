@@ -25,3 +25,9 @@ pub struct ArtistAlbumQuery {
 pub struct SongIdQuery {
     pub song_id: Option<u64>,
 }
+
+#[derive(Deserialize)]
+pub struct SeekQuery {
+    /// Position in the current song, in seconds.
+    pub position: f64,
+}

@@ -49,7 +49,23 @@
             00:00
             {% endmatch %}
         </span>
-        <div>
+        <div
+            {% match status.duration %}
+            {% when Some(song_duration) %}
+            class="seekable"
+            hx-get="/control/seek"
+            hx-trigger="click"
+            hx-swap="none"
+            data-duration="{{song_duration}}"
+            hx-on::config-request="
+                const rect = this.getBoundingClientRect();
+                const x = event.detail.triggeringEvent.clientX - rect.left;
+                const fraction = Math.min(Math.max(x / rect.width, 0), 1);
+                event.detail.parameters.position = fraction * this.dataset.duration;
+            "
+            {% when None %}
+            {% endmatch %}
+        >
             {% match Self::progress(self) %}
             {% when Some(progress) %}
             <div style="left: calc({{progress}}% - 8px);"></div>
@@ -59,10 +75,11 @@
         <span>
             {% match status.duration %}
             {% when Some(song_duration) %}
-            {{ song_duration|duration_m_s }}</span>
+            {{ song_duration|duration_m_s }}
             {% when None %}
             00:00
             {% endmatch %}
+        </span>
     </div>
 
     {% else %}
