@@ -3,6 +3,6 @@
 </div>
 <div>
   {% if !updating %}
-  <button hx-get="/database/update_db" hx-swap="none"><i class="fa-solid fa-rotate"></i></button>
+  <button hx-post="/database/update_db" hx-swap="none"><i class="fa-solid fa-rotate"></i></button>
   {% endif %}
 </div>

@@ -53,7 +53,7 @@
             {% match status.duration %}
             {% when Some(song_duration) %}
             class="seekable"
-            hx-get="/control/seek"
+            hx-post="/control/seek"
             hx-trigger="click"
             hx-swap="none"
             data-duration="{{song_duration}}"

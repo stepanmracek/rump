@@ -15,10 +15,10 @@
         <h1 class="ellipsis">{{album}}</h1>
         <!--span>year</span-->
         <div>
-            <button hx-get="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
+            <button hx-post="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
                 <i class="fa-solid fa-play"></i><span>Play</span>
             </button>
-            <button hx-get="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
+            <button hx-post="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
                 <i class="fa-solid fa-square-plus"></i><span>Append</span>
             </button>
         </div>
@@ -28,10 +28,10 @@
     {% for song in songs %}
     <div>
         <span>{{song.title}}</span>
-        <button hx-get="/playlist/play/song?url={{song.url|urlencode_strict}}" hx-swap="none">
+        <button hx-post="/playlist/play/song?url={{song.url|urlencode_strict}}" hx-swap="none">
             <i class="fa-solid fa-play"></i>
         </button>
-        <button hx-get="/playlist/append/song?url={{song.url|urlencode_strict}}" hx-swap="none">
+        <button hx-post="/playlist/append/song?url={{song.url|urlencode_strict}}" hx-swap="none">
             <i class="fa-solid fa-square-plus"></i>
         </button>
     </div>

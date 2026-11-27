@@ -22,10 +22,10 @@
         {% endmatch %}
     </div>
     <div>
-        <button hx-get="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
+        <button hx-post="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
             <i class="fa-solid fa-play"></i><span>Play</span>
         </button>
-        <button hx-get="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
+        <button hx-post="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
             <i class="fa-solid fa-square-plus"></i><span>Append</span>
         </button>
     </div>

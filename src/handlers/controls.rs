@@ -2,6 +2,7 @@ use crate::error::AppError;
 use crate::models::{SeekQuery, SongIdQuery};
 use crate::state::AppState;
 use axum::extract::{Query, State};
+use axum::Form;
 use std::time::Duration;
 
 pub async fn control_play_song(
@@ -48,7 +49,7 @@ pub async fn toggle_repeat(State(state): State<AppState>) -> Result<(), AppError
 
 pub async fn control_seek(
     State(state): State<AppState>,
-    Query(q): Query<SeekQuery>,
+    Form(q): Form<SeekQuery>,
 ) -> Result<(), AppError> {
     if q.position.is_finite() && q.position >= 0.0 {
         state.mpd.seek(Duration::from_secs_f64(q.position)).await?;

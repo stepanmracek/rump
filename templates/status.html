@@ -6,18 +6,18 @@
         }
     </style>
 
-    <button class="skip" {% if !status.has_prev %}disabled{% endif %} hx-get="/control/prev" hx-swap="none">
+    <button class="skip" {% if !status.has_prev %}disabled{% endif %} hx-post="/control/prev" hx-swap="none">
         <i class="fa-solid fa-backward-step"></i>
     </button>
     <button class="play" hx-swap="none"
         {% if !status.has_song %}disabled{% endif %}
         {% match status.play_state %}
         {% when mpd_client::responses::PlayState::Stopped %}
-        hx-get="/control/play"
+        hx-post="/control/play"
         {% when mpd_client::responses::PlayState::Playing %}
-        hx-get="/control/pause"
+        hx-post="/control/pause"
         {% when mpd_client::responses::PlayState::Paused %}
-        hx-get="/control/unpause"
+        hx-post="/control/unpause"
         {% endmatch %}
     >
         {% match status.play_state %}
@@ -29,7 +29,7 @@
         <i class="fa-solid fa-play"></i>
         {% endmatch %}
     </button>
-    <button class="skip" {% if !status.has_next %}disabled{% endif %} hx-get="/control/next">
+    <button class="skip" {% if !status.has_next %}disabled{% endif %} hx-post="/control/next" hx-swap="none">
         <i class="fa-solid fa-forward-step"></i>
     </button>
     {% if status.has_song %}
