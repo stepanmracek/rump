@@ -4,7 +4,7 @@
 {% when None %}
 {% endmatch %}
 
-<div hx-ws="connect:/now_playing/content"></div>
+<div hx-ext="ws" ws-connect="/now_playing/content"></div>
 <div hx-ext="morph">
     <div id="now-playing-content"></div>
 </div>

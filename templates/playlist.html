@@ -4,5 +4,5 @@
 {% when None %}
 {% endmatch %}
 
-<div hx-ws="connect:/playlist/songs"></div>
+<div hx-ext="ws" ws-connect="/playlist/songs"></div>
 <div id="playlist-songs"></div>

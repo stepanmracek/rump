@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RUMP</title>
     <script src="/assets/htmx.min.js"></script>
+    <script src="/assets/htmx-ext-ws.min.js"></script>
     <script src="/assets/idiomorph-ext.min.js"></script>
     <link href="/assets/style.css" rel="stylesheet">
     <link href="/assets/font-awesome/all.min.css" rel="stylesheet">
@@ -18,7 +19,7 @@
     <span>{{error}}</span>
 </body>
 {% when None %}
-<body hx-ws="connect:/status">
+<body hx-ext="ws" ws-connect="/status">
     {{tabs|e("none")}}
 
     <style id="background-tint">
