@@ -1,9 +1,9 @@
 use anyhow::Result;
 use bytes::{Bytes, BytesMut};
-use mpd_client::client::CommandError;
+use mpd_client::client::{CommandError, ConnectionEvent, ConnectionEvents, Subsystem};
 use mpd_client::responses::PlayState;
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use tokio::sync::{broadcast, RwLock};
 
 pub struct Album {
     pub album_name: String,
@@ -68,9 +68,25 @@ pub static FALLBACK_COVER: &[u8] = include_bytes!("../assets/lp.png");
 /// Max size of one binary chunk requested from MPD (see `Mpd::connect`).
 const BINARY_LIMIT: usize = 4 * 1024 * 1024;
 
+type SharedClient = Arc<RwLock<mpd_client::Client>>;
+
+/// Delay before trying to reopen a lost MPD connection.
+const RECONNECT_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Access to MPD over separate connections, so traffic on one never delays another:
+///
+/// - **commands**: everything the UI asks for (status, playback, queue, library).
+/// - **covers**: album art only. A large embedded cover can keep a connection busy for
+///   a second or more; on the command connection that would stall every click.
+/// - **events** (owned by its supervisor task, see [`Mpd::start`]): never sends commands,
+///   so it sits in MPD's `idle` all the time and reports changes within milliseconds.
+///   `mpd_client` waits 100 ms after the last command before it idles again, so on a
+///   shared connection every change notification arrived at least 100 ms late, and
+///   not at all while commands kept coming (e.g. a page of covers loading).
 #[derive(Clone)]
 pub struct Mpd {
-    client: Arc<RwLock<mpd_client::Client>>,
+    commands: SharedClient,
+    covers: SharedClient,
 }
 
 pub fn get_single_tag_value<T>(
@@ -111,16 +127,82 @@ pub fn scale_down_if_needed(bytes: BytesMut, max_size: u32) -> Result<Bytes> {
     }
 }
 
-impl Mpd {
-    pub fn new(client: mpd_client::Client) -> Self {
-        Self {
-            client: Arc::new(RwLock::new(client)),
+/// `find` command for all songs of an album.
+fn album_songs(artist: &str, album: &str) -> mpd_client::commands::Find {
+    mpd_client::commands::Find::new(
+        mpd_client::filter::Filter::new(
+            mpd_client::tag::Tag::Artist,
+            mpd_client::filter::Operator::Equal,
+            artist.replace("\"", "\\\""),
+        )
+        .and(mpd_client::filter::Filter::new(
+            mpd_client::tag::Tag::Album,
+            mpd_client::filter::Operator::Equal,
+            album.replace("\"", "\\\""),
+        )),
+    )
+}
+
+/// Keeps one MPD connection alive: waits until it closes, then reconnects (retrying every
+/// [`RECONNECT_DELAY`]) and swaps the new client into `client`. With `event_tx`, the
+/// connection's change notifications are forwarded there.
+async fn supervise(
+    name: &'static str,
+    client: SharedClient,
+    mut events: ConnectionEvents,
+    event_tx: Option<broadcast::Sender<Subsystem>>,
+) {
+    loop {
+        while let Some(event) = events.next().await {
+            if let (Some(tx), ConnectionEvent::SubsystemChange(subsystem)) = (&event_tx, event) {
+                let _ = tx.send(subsystem);
+            }
+        }
+
+        tracing::warn!("MPD {name} connection lost, reconnecting...");
+        loop {
+            tokio::time::sleep(RECONNECT_DELAY).await;
+            match Mpd::connect().await {
+                Ok((new_client, new_events)) => {
+                    *client.write().await = new_client;
+                    events = new_events;
+                    tracing::info!("Reconnected MPD {name} connection");
+                    if let Some(tx) = &event_tx {
+                        // Changes may have been missed while disconnected.
+                        let _ = tx.send(Subsystem::Player);
+                    }
+                    break;
+                }
+                Err(e) => tracing::error!("Failed to reconnect MPD {name} connection: {e}"),
+            }
         }
     }
+}
 
-    pub async fn update_client(&self, client: mpd_client::Client) {
-        let mut w = self.client.write().await;
-        *w = client;
+impl Mpd {
+    /// Opens all connections and spawns a task per connection that reopens it when lost.
+    /// MPD change notifications from the event connection are forwarded to `event_tx`.
+    pub async fn start(event_tx: broadcast::Sender<Subsystem>) -> Result<Self> {
+        let (commands, commands_events) = Self::connect().await?;
+        let (covers, covers_events) = Self::connect().await?;
+        let (events, events_events) = Self::connect().await?;
+
+        let mpd = Self {
+            commands: Arc::new(RwLock::new(commands)),
+            covers: Arc::new(RwLock::new(covers)),
+        };
+        tokio::spawn(supervise(
+            "command",
+            mpd.commands.clone(),
+            commands_events,
+            None,
+        ));
+        tokio::spawn(supervise("cover", mpd.covers.clone(), covers_events, None));
+        // The event connection's client is only held so the connection stays open.
+        let events = Arc::new(RwLock::new(events));
+        tokio::spawn(supervise("event", events, events_events, Some(event_tx)));
+
+        Ok(mpd)
     }
 
     pub async fn connect() -> Result<(mpd_client::Client, mpd_client::client::ConnectionEvents)> {
@@ -144,7 +226,7 @@ impl Mpd {
 
     pub async fn get_artists(&self, name_filter: &Option<String>) -> Result<Vec<String>> {
         let cmd = mpd_client::commands::List::new(mpd_client::tag::Tag::Artist);
-        let response = self.client.read().await.command(cmd).await?;
+        let response = self.commands.read().await.command(cmd).await?;
 
         let name_filter = name_filter.as_ref().map(|v| v.to_lowercase());
         Ok(response
@@ -160,19 +242,8 @@ impl Mpd {
     }
 
     pub async fn get_songs(&self, artist: &str, album: &str) -> Result<Vec<Song>> {
-        let cmd = mpd_client::commands::Find::new(
-            mpd_client::filter::Filter::new(
-                mpd_client::tag::Tag::Artist,
-                mpd_client::filter::Operator::Equal,
-                artist.replace("\"", "\\\""),
-            )
-            .and(mpd_client::filter::Filter::new(
-                mpd_client::tag::Tag::Album,
-                mpd_client::filter::Operator::Equal,
-                album.replace("\"", "\\\""),
-            )),
-        );
-        let mut result = self.client.read().await.command(cmd).await?;
+        let cmd = album_songs(artist, album);
+        let mut result = self.commands.read().await.command(cmd).await?;
 
         result.sort_by_key(|song| song.number());
         Ok(result
@@ -191,16 +262,19 @@ impl Mpd {
     pub async fn album_art(&self, artist: &str, album: &str) -> Result<Bytes> {
         let fallback = || Bytes::from_static(FALLBACK_COVER);
 
-        let Some(url) = self
-            .get_songs(artist, album)
+        // Both the lookup and the (possibly slow) art transfer use the cover connection.
+        let covers = self.covers.read().await;
+        let Some(url) = covers
+            .command(album_songs(artist, album))
             .await?
-            .first()
-            .map(|first_song| first_song.url.clone())
+            .into_iter()
+            .min_by_key(|song| song.number())
+            .map(|first_song| first_song.url)
         else {
             return Ok(fallback());
         };
 
-        let art = match self.client.read().await.album_art(&url).await {
+        let art = match covers.album_art(&url).await {
             Ok(art) => art,
             // ACK [50] "No file exists": MPD found neither embedded art nor a
             // cover file. That's a definitive answer, so show the placeholder.
@@ -228,7 +302,7 @@ impl Mpd {
             mpd_client::filter::Operator::Equal,
             artist.replace("\"", "\\\""),
         ));
-        let songs = self.client.read().await.command(cmd).await?;
+        let songs = self.commands.read().await.command(cmd).await?;
 
         // album name -> ((disc, track) of the first track seen so far, year of that track)
         let mut by_album: std::collections::BTreeMap<String, ((u64, u64), Option<i32>)> =
@@ -255,7 +329,7 @@ impl Mpd {
 
     pub async fn get_status(&self) -> Result<Status> {
         let (status, current_song) = self
-            .client
+            .commands
             .read()
             .await
             .command_list((
@@ -306,7 +380,7 @@ impl Mpd {
     }
 
     pub async fn prev(&self) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Previous)
@@ -315,7 +389,7 @@ impl Mpd {
     }
 
     pub async fn next(&self) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Next)
@@ -324,7 +398,7 @@ impl Mpd {
     }
 
     pub async fn pause(&self, pause: bool) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::SetPause(pause))
@@ -333,7 +407,7 @@ impl Mpd {
     }
 
     pub async fn seek(&self, position: std::time::Duration) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Seek(
@@ -344,7 +418,7 @@ impl Mpd {
     }
 
     pub async fn play(&self) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Play::current())
@@ -353,7 +427,7 @@ impl Mpd {
     }
 
     pub async fn play_song(&self, song_id: u64) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Play::song(
@@ -365,7 +439,7 @@ impl Mpd {
 
     pub async fn play_song_by_url(&self, url: &str) -> Result<()> {
         let song_id = self
-            .client
+            .commands
             .read()
             .await
             .command_list((
@@ -379,7 +453,7 @@ impl Mpd {
     }
 
     pub async fn append_song_by_url(&self, url: &str) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Add::uri(url))
@@ -389,7 +463,7 @@ impl Mpd {
 
     pub async fn get_playlist(&self) -> Result<Vec<SongInQueue>> {
         let (queue, current_song) = self
-            .client
+            .commands
             .read()
             .await
             .command_list((
@@ -417,7 +491,7 @@ impl Mpd {
     }
 
     pub async fn remove_from_playlist(&self, song_id: u64) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Delete::id(song_id.into()))
@@ -426,7 +500,7 @@ impl Mpd {
     }
 
     pub async fn clear_playlist(&self) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::ClearQueue)
@@ -440,7 +514,7 @@ impl Mpd {
             .iter()
             .map(|song| mpd_client::commands::Add::uri(&song.url))
             .collect::<Vec<_>>();
-        self.client.read().await.command_list(commands).await?;
+        self.commands.read().await.command_list(commands).await?;
         Ok(())
     }
 
@@ -451,7 +525,7 @@ impl Mpd {
             .iter()
             .map(|song| mpd_client::commands::Add::uri(&song.url))
             .collect::<Vec<_>>();
-        let ids = self.client.read().await.command_list(commands).await?;
+        let ids = self.commands.read().await.command_list(commands).await?;
         if let Some(id) = ids.first() {
             self.play_song(id.0).await?;
         }
@@ -460,13 +534,13 @@ impl Mpd {
 
     pub async fn toggle_repeat(&self) -> Result<()> {
         let repeat = self
-            .client
+            .commands
             .read()
             .await
             .command(mpd_client::commands::Status)
             .await?
             .repeat;
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::SetRepeat(!repeat))
@@ -476,13 +550,13 @@ impl Mpd {
 
     pub async fn toggle_random(&self) -> Result<()> {
         let random = self
-            .client
+            .commands
             .read()
             .await
             .command(mpd_client::commands::Status)
             .await?
             .random;
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::SetRandom(!random))
@@ -492,7 +566,7 @@ impl Mpd {
 
     pub async fn stats(&self) -> Result<mpd_client::responses::Stats> {
         Ok(self
-            .client
+            .commands
             .read()
             .await
             .command(mpd_client::commands::Stats)
@@ -500,7 +574,7 @@ impl Mpd {
     }
 
     pub async fn update_db(&self) -> Result<()> {
-        self.client
+        self.commands
             .read()
             .await
             .command(mpd_client::commands::Update::new())

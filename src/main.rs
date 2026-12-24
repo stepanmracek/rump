@@ -11,8 +11,6 @@ use crate::cache::AlbumArtCache;
 use crate::mpd::Mpd;
 use crate::routes::create_router;
 use crate::state::AppState;
-use mpd_client::client::ConnectionEvent;
-use mpd_client::client::Subsystem;
 use std::sync::Arc;
 use tokio::sync::{broadcast, Mutex};
 use tower_http::trace::TraceLayer;
@@ -29,39 +27,10 @@ async fn main() {
 
     let album_art_cache: Arc<Mutex<AlbumArtCache>> = Mutex::new(AlbumArtCache::new()).into();
 
-    let (mpd_client, mut connection_events) =
-        Mpd::connect().await.expect("Failed to connect to MPD");
-    let mpd = Mpd::new(mpd_client);
     let (event_tx, _) = broadcast::channel(16);
-
-    // MPD reconnection loop
-    let mpd_clone = mpd.clone();
-    let event_tx_clone = event_tx.clone();
-    tokio::spawn(async move {
-        loop {
-            while let Some(event) = connection_events.next().await {
-                if let ConnectionEvent::SubsystemChange(subsystem) = event {
-                    let _ = event_tx_clone.send(subsystem);
-                }
-            }
-
-            tracing::warn!("MPD connection lost, retrying in 5 seconds...");
-            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-
-            match Mpd::connect().await {
-                Ok((new_client, new_events)) => {
-                    tracing::info!("Reconnected to MPD");
-                    mpd_clone.update_client(new_client).await;
-                    connection_events = new_events;
-                    // Trigger a refresh after reconnection
-                    let _ = event_tx_clone.send(Subsystem::Player);
-                }
-                Err(e) => {
-                    tracing::error!("Failed to reconnect to MPD: {}", e);
-                }
-            }
-        }
-    });
+    let mpd = Mpd::start(event_tx.clone())
+        .await
+        .expect("Failed to connect to MPD");
 
     let state = AppState {
         mpd,
