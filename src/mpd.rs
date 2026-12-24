@@ -1,5 +1,6 @@
 use anyhow::Result;
 use bytes::{Bytes, BytesMut};
+use mpd_client::client::CommandError;
 use mpd_client::responses::PlayState;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -59,7 +60,10 @@ pub struct Song {
 
 /// Placeholder for albums without (readable) art. Embedded so it doesn't depend on the
 /// working directory the server was started from.
-const FALLBACK_COVER: &[u8] = include_bytes!("../assets/lp.png");
+/// MPD protocol error code for a missing file or resource.
+const ACK_ERROR_NO_EXIST: u64 = 50;
+
+pub static FALLBACK_COVER: &[u8] = include_bytes!("../assets/lp.png");
 
 /// Max size of one binary chunk requested from MPD (see `Mpd::connect`).
 const BINARY_LIMIT: usize = 4 * 1024 * 1024;
@@ -196,19 +200,23 @@ impl Mpd {
             return Ok(fallback());
         };
 
-        let art = self
-            .client
-            .read()
-            .await
-            .album_art(&url)
-            .await?
-            .and_then(|(bytes, _)| match scale_down_if_needed(bytes, 256) {
-                Ok(art) => Some(art),
-                Err(e) => {
-                    tracing::warn!("Unreadable album art for {artist} - {album}: {e}");
-                    None
-                }
-            });
+        let art = match self.client.read().await.album_art(&url).await {
+            Ok(art) => art,
+            // ACK [50] "No file exists": MPD found neither embedded art nor a
+            // cover file. That's a definitive answer, so show the placeholder.
+            // Other errors may be transient and are propagated (not cached).
+            Err(CommandError::ErrorResponse { error, .. }) if error.code == ACK_ERROR_NO_EXIST => {
+                None
+            }
+            Err(e) => return Err(e.into()),
+        }
+        .and_then(|(bytes, _)| match scale_down_if_needed(bytes, 256) {
+            Ok(art) => Some(art),
+            Err(e) => {
+                tracing::warn!("Unreadable album art for {artist} - {album}: {e}");
+                None
+            }
+        });
 
         Ok(art.unwrap_or_else(fallback))
     }
