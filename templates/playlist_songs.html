@@ -1,51 +1,56 @@
 <div id="playlist-songs">
-    <div class="playlist">
+    <header class="page-header with-actions">
+        <div>
+            <h1>Queue</h1>
+            <div class="meta">{{songs.len()}} {% if songs.len() == 1 %}song{% else %}songs{% endif %}</div>
+        </div>
+        <div class="actions">
+            <button class="btn toggle {% if status.repeat %}on{% endif %}" hx-post="/control/toggle_repeat" hx-swap="none"
+                aria-pressed="{{status.repeat}}" title="Repeat: {% if status.repeat %}on{% else %}off{% endif %}">
+                <i class="fa-solid fa-repeat"></i><span>Repeat</span>
+            </button>
+            <button class="btn toggle {% if status.random %}on{% endif %}" hx-post="/control/toggle_random" hx-swap="none"
+                aria-pressed="{{status.random}}" title="Shuffle: {% if status.random %}on{% else %}off{% endif %}">
+                <i class="fa-solid fa-shuffle"></i><span>Shuffle</span>
+            </button>
+            <button class="btn btn-danger" {%if songs.is_empty() %}disabled{% endif %} hx-delete="/playlist/clear" hx-swap="none"
+                hx-confirm="Clear the whole queue?" data-toast="Queue cleared" title="Clear queue">
+                <i class="fa-solid fa-trash-can"></i><span>Clear</span>
+            </button>
+        </div>
+    </header>
+
+    {% if songs.is_empty() %}
+    <div class="empty-state">
+        <i class="fa-solid fa-list-ul"></i>
+        <p>The queue is empty</p>
+        <a class="btn btn-primary" href="/library" hx-get="/library" hx-push-url="true" hx-target="#content">
+            <i class="fa-solid fa-compact-disc"></i><span>Browse library</span>
+        </a>
+    </div>
+    {% else %}
+    <ol class="tracklist queue {% if status.is_playing() %}playing{% endif %}">
         {% for song in songs %}
-        <div {%if song.playing %}class="current"{% endif %}>
-            <a href="#" hx-post="/control/play?song_id={{song.id|urlencode_strict}}" hx-swap="none">
-                {{song.artist}} - {{song.title}}
-            </a>
-            <a href="#" hx-delete="/playlist/remove/song?song_id={{song.id|urlencode_strict}}" hx-swap="none">
-                <style>.playlist div .fa-trash-can:not(:hover) { opacity: 0.3; }</style>
-                <i class="fa-solid fa-trash-can"></i>
-            </a>
-        </div>
+        <li class="track {%if song.playing %}current{% endif %}">
+            <span class="track-no">
+                {% if song.playing %}
+                <span class="eq" aria-label="Now playing"><i></i><i></i><i></i></span>
+                {% else %}
+                {{loop.index}}
+                {% endif %}
+            </span>
+            <button class="track-title" hx-post="/control/play?song_id={{song.id|urlencode_strict}}" hx-swap="none" title="Play">
+                <span class="ellipsis">{{song.title}}</span>
+                <small class="ellipsis">{{song.artist}}</small>
+            </button>
+            <div class="track-actions">
+                <button class="icon-btn" hx-delete="/playlist/remove/song?song_id={{song.id|urlencode_strict}}" hx-swap="none"
+                    title="Remove from queue" aria-label="Remove from queue">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </li>
         {% endfor %}
-        {%if songs.is_empty() %}
-        <div>( Empty )</div>
-        {% endif %}
-    </div>
-    <div class="playlist-buttons">
-        <div>
-            <button hx-post="/control/toggle_repeat" hx-swap="none" title="Repeat: {% if status.repeat %}ON{% else %}OFF{% endif %}">
-                {% if status.repeat %}
-                <i class="fa-solid fa-repeat"></i>
-                {% else %}
-                <i class="fa-solid fa-arrow-right"></i>
-                {% endif %}
-            </button>
-            <button hx-post="/control/toggle_random" hx-swap="none" title="Shuffle: {% if status.random %}ON{% else %}OFF{% endif %}">
-                {% if status.random %}
-                <i class="fa-solid fa-shuffle"></i>
-                {% else %}
-                <i class="fa-solid fa-arrow-down-1-9"></i>
-                {% endif %}
-            </button>
-            <!--button hx-get="..." hx-swap="none" title="...">
-                {% match status.single_mode %}
-                {% when mpd_client::commands::SingleMode::Enabled %}
-                <i class="fa-solid fa-..."></i>
-                {% when mpd_client::commands::SingleMode::Disabled %}
-                <i class="fa-solid fa-..."></i>
-                {% when mpd_client::commands::SingleMode::Oneshot %}
-                <i class="fa-solid fa-..."></i>
-                {% endmatch %}
-            </button-->
-        </div>
-        <div>
-            <button {%if songs.is_empty() %}disabled{% endif %} hx-delete="/playlist/clear" hx-swap="none">
-                <i class="fa-solid fa-trash-can"></i>
-            </button>
-        </div>
-    </div>
+    </ol>
+    {% endif %}
 </div>

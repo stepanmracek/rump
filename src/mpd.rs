@@ -19,13 +19,28 @@ pub struct Status {
     pub has_next: bool,
     pub has_prev: bool,
     pub has_song: bool,
-    pub single_mode: mpd_client::commands::SingleMode,
     pub repeat: bool,
     pub random: bool,
     // pub consume: bool,
     pub ubdating_db: bool,
     pub elapsed: Option<f64>,
     pub duration: Option<f64>,
+}
+
+impl Status {
+    pub fn is_playing(&self) -> bool {
+        self.play_state == PlayState::Playing
+    }
+
+    /// Progress of the current song in percent (0-100).
+    pub fn progress(&self) -> Option<f64> {
+        match (self.elapsed, self.duration) {
+            (Some(elapsed), Some(duration)) if duration > 0.0 => {
+                Some((elapsed * 100.0 / duration).clamp(0.0, 100.0))
+            }
+            _ => None,
+        }
+    }
 }
 
 pub struct SongInQueue {
@@ -42,6 +57,9 @@ pub struct Song {
     pub title: String,
     pub year: Option<i32>,
 }
+
+/// Max size of one binary chunk requested from MPD (see `Mpd::connect`).
+const BINARY_LIMIT: usize = 4 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct Mpd {
@@ -76,8 +94,10 @@ pub fn scale_down_if_needed(bytes: BytesMut, max_size: u32) -> Result<Bytes> {
             max_size,
             image::imageops::FilterType::Triangle,
         );
+        // JPEG is ~8x smaller than PNG for photographic cover art.
+        let rgb = image::DynamicImage::ImageRgba8(resized).into_rgb8();
         let mut cursor = std::io::Cursor::new(vec![]);
-        resized.write_to(&mut cursor, image::ImageFormat::Png)?;
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut cursor, 88).encode_image(&rgb)?;
         Ok(Bytes::from(cursor.into_inner()))
     } else {
         Ok(bytes.freeze())
@@ -100,6 +120,18 @@ impl Mpd {
         let addr = mpd_addr();
         let connection = tokio::net::TcpStream::connect(addr).await?;
         let (mpd_client, connection_events) = mpd_client::Client::connect(connection).await?;
+
+        // MPD sends binary data (album art) in 8 KiB chunks by default. Each `readpicture`
+        // chunk makes MPD re-parse the whole audio file, so a ~2 MB embedded cover took
+        // ~240 round trips (>10 s). One large chunk brings that down to well under a second.
+        // Older MPD versions (< 0.22.4) don't know this command; that's not fatal.
+        if let Err(e) = mpd_client
+            .command(mpd_client::commands::SetBinaryLimit(BINARY_LIMIT))
+            .await
+        {
+            tracing::warn!("Failed to raise MPD binarylimit, album art will load slowly: {e}");
+        }
+
         Ok((mpd_client, connection_events))
     }
 
@@ -254,7 +286,6 @@ impl Mpd {
             has_prev,
             has_song,
             // consume: status.consume,
-            single_mode: status.single,
             repeat: status.repeat,
             random: status.random,
             ubdating_db: status.update_job.is_some(),

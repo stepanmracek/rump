@@ -83,6 +83,10 @@ impl LibraryTemplate {
             query: query.unwrap_or_default(),
         }
     }
+
+    pub fn no_results(&self) -> bool {
+        self.artists.iter().all(|(_, artists)| artists.is_empty())
+    }
 }
 
 #[derive(Template)]
@@ -188,38 +192,41 @@ pub struct NowPlayingContentTemplate {
     pub status: Status,
 }
 
-impl NowPlayingContentTemplate {
-    pub fn progress(&self) -> Option<f64> {
-        if let Some(elapsed) = &self.status.elapsed {
-            if let Some(duration) = &self.status.duration {
-                return Some(elapsed * 100.0 / duration);
-            }
-        }
-        None
-    }
-}
-
 mod filters {
     use chrono::DateTime;
     use std::fmt::Error;
 
     pub fn duration(total_seconds: u64) -> ::askama::Result<String> {
-        let seconds = total_seconds % 60;
         let minutes = (total_seconds / 60) % 60;
-        let hours = (total_seconds / 60) / 60;
-        Ok(format!("{:0>2}:{:0>2}:{:0>2}", hours, minutes, seconds))
+        let hours = (total_seconds / 3600) % 24;
+        let days = total_seconds / 86400;
+        Ok(if days > 0 {
+            format!("{days}d {hours}h {minutes}m")
+        } else if hours > 0 {
+            format!("{hours}h {minutes}m")
+        } else {
+            format!("{minutes}m {}s", total_seconds % 60)
+        })
     }
 
     pub fn duration_m_s(total_seconds: &&f64) -> ::askama::Result<String> {
         let total_seconds = (**total_seconds) as u64;
         let seconds = total_seconds % 60;
         let minutes = total_seconds / 60;
-        Ok(format!("{:0>2}:{:0>2}", minutes, seconds))
+        Ok(format!("{}:{:0>2}", minutes, seconds))
+    }
+
+    pub fn first_char<T: std::fmt::Display>(s: T) -> ::askama::Result<String> {
+        Ok(s.to_string()
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .map(|c| c.to_uppercase().collect())
+            .unwrap_or_else(|| "#".to_string()))
     }
 
     pub fn datetime(unix_timestamp: &u64) -> ::askama::Result<String> {
         let secs = *unix_timestamp as i64;
         let datetime = DateTime::from_timestamp(secs, 0).ok_or(::askama::Error::Fmt(Error))?;
-        Ok(format!("{}", datetime.format("%Y-%m-%d %H:%M:%S+00:00")))
+        Ok(format!("{}", datetime.format("%Y-%m-%d %H:%M UTC")))
     }
 }

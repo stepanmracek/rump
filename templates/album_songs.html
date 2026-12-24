@@ -4,36 +4,48 @@
 {% when None %}
 {% endmatch %}
 
-<div class="album-header">
-    <div><img src="/cover?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}"></div>
-    <div>
-        <h1 class="ellipsis">
-            <a href="#" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">
-                {{artist}}
-            </a>
-        </h1>
-        <h1 class="ellipsis">{{album}}</h1>
-        <!--span>year</span-->
-        <div>
-            <button hx-post="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
+{% let artist_q = artist|urlencode_strict %}
+{% let album_q = album|urlencode_strict %}
+
+<header class="album-hero">
+    <img class="album-hero-cover" src="/cover?artist={{artist_q}}&album={{album_q}}" alt="">
+    <div class="album-hero-info">
+        <div class="eyebrow">Album</div>
+        <h1>{{album}}</h1>
+        <div class="meta">
+            <a href="/albums?artist={{artist_q}}" hx-get="/albums?artist={{artist_q}}" hx-push-url="true" hx-target="#content">{{artist}}</a>
+            {% match songs.first() %}{% when Some(first) %}{% match first.year %}{% when Some(year) %}<span class="dot">·</span>{{year}}{% when None %}{% endmatch %}{% when None %}{% endmatch %}
+            <span class="dot">·</span>{{songs.len()}} {% if songs.len() == 1 %}track{% else %}tracks{% endif %}
+        </div>
+        <div class="actions">
+            <button class="btn btn-primary" hx-post="/playlist/play/album?artist={{artist_q}}&album={{album_q}}" hx-swap="none"
+                data-toast="Playing “{{album}}”">
                 <i class="fa-solid fa-play"></i><span>Play</span>
             </button>
-            <button hx-post="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-swap="none">
-                <i class="fa-solid fa-square-plus"></i><span>Append</span>
+            <button class="btn" hx-post="/playlist/append/album?artist={{artist_q}}&album={{album_q}}" hx-swap="none"
+                data-toast="Added “{{album}}” to queue">
+                <i class="fa-solid fa-plus"></i><span>Add to queue</span>
             </button>
         </div>
     </div>
-</div>
-<div class="album-songs">
+</header>
+
+<ol class="tracklist">
     {% for song in songs %}
-    <div>
-        <span>{{song.title}}</span>
-        <button hx-post="/playlist/play/song?url={{song.url|urlencode_strict}}" hx-swap="none">
-            <i class="fa-solid fa-play"></i>
-        </button>
-        <button hx-post="/playlist/append/song?url={{song.url|urlencode_strict}}" hx-swap="none">
-            <i class="fa-solid fa-square-plus"></i>
-        </button>
-    </div>
+    <li class="track">
+        <span class="track-no">{{loop.index}}</span>
+        <button class="track-title ellipsis" hx-post="/playlist/play/song?url={{song.url|urlencode_strict}}" hx-swap="none"
+            data-toast="Playing “{{song.title}}”" title="Play">{{song.title}}</button>
+        <div class="track-actions">
+            <button class="icon-btn" hx-post="/playlist/play/song?url={{song.url|urlencode_strict}}" hx-swap="none"
+                data-toast="Playing “{{song.title}}”" title="Play" aria-label="Play">
+                <i class="fa-solid fa-play"></i>
+            </button>
+            <button class="icon-btn" hx-post="/playlist/append/song?url={{song.url|urlencode_strict}}" hx-swap="none"
+                data-toast="Added “{{song.title}}” to queue" title="Add to queue" aria-label="Add to queue">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+        </div>
+    </li>
     {% endfor %}
-</div>
+</ol>

@@ -4,39 +4,23 @@
 {% when None %}
 {% endmatch %}
 
-<table class="database">
-    <tr>
-        <th>MPD server</th>
-        <td>{{mpd_addr}}</td>
-    </tr>  
-  <tr>
-      <th>Artists</th>
-      <td>{{stats.artists}}</td>
-  </tr>
-  <tr>
-      <th>Albums</th>
-      <td>{{stats.albums}}</td>
-  </tr>
-  <tr>
-      <th>Songs</th>
-      <td>{{stats.songs}}</td>
-  </tr>
-  <tr>
-      <th>Uptime</th>
-      <td>{{stats.uptime.as_secs()|duration}}s</td>
-  </tr>
-  <tr>
-      <th>Playtime</th>
-      <td>{{stats.playtime.as_secs()|duration}}s</td>
-  </tr>
-  <tr>
-      <th>DB playtime</th>
-      <td>{{stats.db_playtime.as_secs()|duration}}s</td>
-  </tr>
-  <tr>
-      <th>DB Updated</th>
-      <td>{{stats.db_last_update|datetime}}</td>
-  </tr>
-</table>
+<header class="page-header with-actions">
+    <div>
+        <h1>Database</h1>
+        <div class="meta"><i class="fa-solid fa-server"></i> {{mpd_addr}}</div>
+    </div>
+    <div class="actions" hx-get="/database/update_status" hx-trigger="load, every 2s"></div>
+</header>
 
-<div hx-get="/database/update_status" hx-trigger="load, every 2s" class="playlist-buttons"></div>
+<div class="stats">
+    <div class="stat"><i class="fa-solid fa-microphone-lines"></i><b>{{stats.artists}}</b><span>Artists</span></div>
+    <div class="stat"><i class="fa-solid fa-compact-disc"></i><b>{{stats.albums}}</b><span>Albums</span></div>
+    <div class="stat"><i class="fa-solid fa-music"></i><b>{{stats.songs}}</b><span>Songs</span></div>
+</div>
+
+<dl class="details">
+    <div><dt>Total playtime of library</dt><dd>{{stats.db_playtime.as_secs()|duration}}</dd></div>
+    <div><dt>Listened since start</dt><dd>{{stats.playtime.as_secs()|duration}}</dd></div>
+    <div><dt>Server uptime</dt><dd>{{stats.uptime.as_secs()|duration}}</dd></div>
+    <div><dt>Last database update</dt><dd>{{stats.db_last_update|datetime}}</dd></div>
+</dl>

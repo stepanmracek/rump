@@ -4,31 +4,42 @@
 {% when None %}
 {% endmatch %}
 
-<h1>{{artist}}</h1>
+<header class="page-header">
+    <a class="back" href="/library" hx-get="/library" hx-push-url="true" hx-target="#content">
+        <i class="fa-solid fa-arrow-left"></i><span>Library</span>
+    </a>
+    <div class="eyebrow">Artist</div>
+    <h1 class="ellipsis">{{artist}}</h1>
+    <div class="meta">{{albums.len()}} {% if albums.len() == 1 %}album{% else %}albums{% endif %}</div>
+</header>
+
 <div class="albums">
 {% for album in albums %}
-<div class="album">
-    <img class="album-cover"
-        src="/cover?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}"
-        hx-get="/songs?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-push-url="true" hx-target="#content" hx-trigger="click"
-    >
-    <b class="ellipsis">{{album.album_name}}</b>
-    <div>
-        {% match album.year %}
-        {% when Some(year) %}
-        {{year}}
-        {% when None %}
-        &nbsp;
-        {% endmatch %}
+<article class="album">
+    {% let album_q = album.album_name|urlencode_strict %}
+    {% let artist_q = artist|urlencode_strict %}
+    <div class="album-art">
+        <a href="/songs?artist={{artist_q}}&album={{album_q}}"
+            hx-get="/songs?artist={{artist_q}}&album={{album_q}}" hx-push-url="true" hx-target="#content"
+            aria-label="Open {{album.album_name}}">
+            <img src="/cover?artist={{artist_q}}&album={{album_q}}" alt="" loading="lazy">
+        </a>
+        <div class="album-actions">
+            <button class="icon-btn round" hx-post="/playlist/append/album?artist={{artist_q}}&album={{album_q}}" hx-swap="none"
+                data-toast="Added “{{album.album_name}}” to queue" title="Add to queue" aria-label="Add to queue">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+            <button class="icon-btn round primary" hx-post="/playlist/play/album?artist={{artist_q}}&album={{album_q}}" hx-swap="none"
+                data-toast="Playing “{{album.album_name}}”" title="Play" aria-label="Play">
+                <i class="fa-solid fa-play"></i>
+            </button>
+        </div>
     </div>
-    <div>
-        <button hx-post="/playlist/play/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
-            <i class="fa-solid fa-play"></i><span>Play</span>
-        </button>
-        <button hx-post="/playlist/append/album?artist={{artist|urlencode_strict}}&album={{album.album_name|urlencode_strict}}" hx-swap="none">
-            <i class="fa-solid fa-square-plus"></i><span>Append</span>
-        </button>
+    <a class="album-title ellipsis" href="/songs?artist={{artist_q}}&album={{album_q}}"
+        hx-get="/songs?artist={{artist_q}}&album={{album_q}}" hx-push-url="true" hx-target="#content">{{album.album_name}}</a>
+    <div class="album-year">
+        {% match album.year %}{% when Some(year) %}{{year}}{% when None %}&nbsp;{% endmatch %}
     </div>
-</div>
+</article>
 {% endfor %}
 </div>

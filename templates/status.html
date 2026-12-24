@@ -1,4 +1,4 @@
-<div id="statusbar">
+<footer id="statusbar" data-playing="{{status.is_playing()}}">
     <style>
         body {
             --bg-start: oklch(from rgb({{background.start.r}}, {{background.start.g}}, {{background.start.b}}) min(l, 0.5) c h);
@@ -6,43 +6,69 @@
         }
     </style>
 
-    <button class="skip" {% if !status.has_prev %}disabled{% endif %} hx-post="/control/prev" hx-swap="none">
-        <i class="fa-solid fa-backward-step"></i>
-    </button>
-    <button class="play" hx-swap="none"
-        {% if !status.has_song %}disabled{% endif %}
-        {% match status.play_state %}
-        {% when mpd_client::responses::PlayState::Stopped %}
-        hx-post="/control/play"
-        {% when mpd_client::responses::PlayState::Playing %}
-        hx-post="/control/pause"
-        {% when mpd_client::responses::PlayState::Paused %}
-        hx-post="/control/unpause"
-        {% endmatch %}
-    >
-        {% match status.play_state %}
-        {% when mpd_client::responses::PlayState::Stopped %}
-        <i class="fa-solid fa-play"></i>
-        {% when mpd_client::responses::PlayState::Playing %}
-        <i class="fa-solid fa-pause"></i>
-        {% when mpd_client::responses::PlayState::Paused %}
-        <i class="fa-solid fa-play"></i>
-        {% endmatch %}
-    </button>
-    <button class="skip" {% if !status.has_next %}disabled{% endif %} hx-post="/control/next" hx-swap="none">
-        <i class="fa-solid fa-forward-step"></i>
-    </button>
-    {% if status.has_song %}
-    {% match status.artist %}{% when Some with (artist) %}
-    {% match status.album %}{% when Some with (album) %}
-    <div class="current-song" hx-get="/now_playing" hx-push-url="true" hx-target="#content" hx-trigger="click">
-        <img src="/cover?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}">
-        <div>
-            <b class="ellipsis">{% match status.artist %}{% when Some with (val) %}{{ val }}{% when None %}{% endmatch %}</b>
-            <span class="ellipsis">{% match status.title %}{% when Some with (val) %}{{ val }}{% when None %}{% endmatch %}</span>
-        </div>
+    {% match status.duration %}
+    {% when Some(duration) %}
+    <div class="player-progress" id="player-progress"
+        data-elapsed="{% match status.elapsed %}{% when Some(e) %}{{e}}{% when None %}0{% endmatch %}"
+        data-duration="{{duration}}"
+        data-playing="{{status.is_playing()}}">
+        <div style="width: {% match status.progress() %}{% when Some(p) %}{{p}}{% when None %}0{% endmatch %}%"></div>
     </div>
-    {% when None %}{% endmatch %}
-    {% when None %}{% endmatch %}
-    {% endif %}
-</div>
+    {% when None %}
+    {% endmatch %}
+
+    <div class="player-song">
+        {% if status.has_song %}
+        <a href="/now_playing" hx-get="/now_playing" hx-push-url="true" hx-target="#content" class="player-song-link" title="Show now playing">
+            {% match status.artist %}{% when Some(artist) %}{% match status.album %}{% when Some(album) %}
+            <img class="thumb" src="/cover?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" alt="">
+            {% when None %}<div class="thumb thumb-empty"><i class="fa-solid fa-music"></i></div>{% endmatch %}
+            {% when None %}<div class="thumb thumb-empty"><i class="fa-solid fa-music"></i></div>{% endmatch %}
+            <div class="player-song-text">
+                <b class="ellipsis">{% match status.title %}{% when Some(val) %}{{ val }}{% when None %}Unknown title{% endmatch %}</b>
+                <span class="ellipsis">{% match status.artist %}{% when Some(val) %}{{ val }}{% when None %}Unknown artist{% endmatch %}</span>
+            </div>
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="player-controls">
+        <button class="icon-btn skip" {% if !status.has_prev %}disabled{% endif %} hx-post="/control/prev" hx-swap="none" aria-label="Previous" title="Previous">
+            <i class="fa-solid fa-backward-step"></i>
+        </button>
+        <button class="icon-btn play" hx-swap="none"
+            {% if !status.has_song %}disabled{% endif %}
+            {% match status.play_state %}
+            {% when mpd_client::responses::PlayState::Stopped %}
+            hx-post="/control/play" aria-label="Play" title="Play (Space)"
+            {% when mpd_client::responses::PlayState::Playing %}
+            hx-post="/control/pause" aria-label="Pause" title="Pause (Space)"
+            {% when mpd_client::responses::PlayState::Paused %}
+            hx-post="/control/unpause" aria-label="Play" title="Play (Space)"
+            {% endmatch %}
+        >
+            {% if status.is_playing() %}
+            <i class="fa-solid fa-pause"></i>
+            {% else %}
+            <i class="fa-solid fa-play"></i>
+            {% endif %}
+        </button>
+        <button class="icon-btn skip" {% if !status.has_next %}disabled{% endif %} hx-post="/control/next" hx-swap="none" aria-label="Next" title="Next">
+            <i class="fa-solid fa-forward-step"></i>
+        </button>
+    </div>
+
+    <div class="player-extra">
+        <button class="icon-btn toggle {% if status.repeat %}on{% endif %}" hx-post="/control/toggle_repeat" hx-swap="none"
+            aria-pressed="{{status.repeat}}" title="Repeat: {% if status.repeat %}on{% else %}off{% endif %}">
+            <i class="fa-solid fa-repeat"></i>
+        </button>
+        <button class="icon-btn toggle {% if status.random %}on{% endif %}" hx-post="/control/toggle_random" hx-swap="none"
+            aria-pressed="{{status.random}}" title="Shuffle: {% if status.random %}on{% else %}off{% endif %}">
+            <i class="fa-solid fa-shuffle"></i>
+        </button>
+        <a class="icon-btn" href="/playlist" hx-get="/playlist" hx-push-url="true" hx-target="#content" title="Queue">
+            <i class="fa-solid fa-list-ul"></i>
+        </a>
+    </div>
+</footer>

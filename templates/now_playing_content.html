@@ -1,58 +1,33 @@
 <div id="now-playing-content" hx-swap-oob="morph">
     {% if status.has_song %}
 
-    {% match status.artist %}
-    {% when Some(artist) %}
-    {% match status.album %}
-    {% when Some(album) %}
-    <div class="cover">
-        <img src="/cover?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}">
+    <div class="np-cover">
+        {% match status.artist %}{% when Some(artist) %}{% match status.album %}{% when Some(album) %}
+        <img src="/cover?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" alt="">
+        {% when None %}<div class="thumb-empty"><i class="fa-solid fa-music"></i></div>{% endmatch %}
+        {% when None %}<div class="thumb-empty"><i class="fa-solid fa-music"></i></div>{% endmatch %}
     </div>
-    {% when None %}
-    {% endmatch %}
-    {% when None %}
-    {% endmatch %}
 
-    {% match status.title %}
-    {% when Some(title) %}
-    <h1 class="ellipsis">{{title}}</h1>
-    {% when None %}
-    {% endmatch %}
-
-    {% match status.artist %}
-    {% when Some(artist) %}
-    <span>by</span> <h1 class="ellipsis">
-        <a href="#" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">
-            {{artist}}
-        </a>
-    </h1>
-    
-    {% match status.album %}
-    {% when Some(album) %}
-    <span>from</span> <h1 class="ellipsis">
-        <a href="#" hx-get="/songs?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-push-url="true" hx-target="#content">
-            {{album}}
-        </a>
-    </h1>
-    {% when None %}
-    {% endmatch %}
-    {% when None %}
-    {% endmatch %}
-
+    <div class="np-info">
+        <h1 class="np-title">{% match status.title %}{% when Some(title) %}{{title}}{% when None %}Unknown title{% endmatch %}</h1>
+        {% match status.artist %}
+        {% when Some(artist) %}
+        <div class="np-sub">
+            <a href="/albums?artist={{artist|urlencode_strict}}" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">{{artist}}</a>
+            {% match status.album %}
+            {% when Some(album) %}
+            <span class="dot">·</span>
+            <a href="/songs?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-get="/songs?artist={{artist|urlencode_strict}}&album={{album|urlencode_strict}}" hx-push-url="true" hx-target="#content">{{album}}</a>
+            {% when None %}
+            {% endmatch %}
+        </div>
+        {% when None %}
+        {% endmatch %}
+    </div>
 
     <div class="progress">
-        <span>
-            {% match status.elapsed %}
-            {% when Some(song_elapsed) %}
-            {{ song_elapsed|duration_m_s }}
-            {% when None %}
-            00:00
-            {% endmatch %}
-        </span>
-        <div
-            {% match status.duration %}
-            {% when Some(song_duration) %}
-            class="seekable"
+        <div class="progress-track
+            {% match status.duration %}{% when Some(song_duration) %} seekable"
             hx-post="/control/seek"
             hx-trigger="click"
             hx-swap="none"
@@ -63,29 +38,55 @@
                 const fraction = Math.min(Math.max(x / rect.width, 0), 1);
                 event.detail.parameters.position = fraction * this.dataset.duration;
             "
-            {% when None %}
-            {% endmatch %}
+            {% when None %}"{% endmatch %}
         >
-            {% match Self::progress(self) %}
+            {% match status.progress() %}
             {% when Some(progress) %}
-            <div style="left: calc({{progress}}% - 8px);"></div>
+            <div class="progress-fill" style="width: {{progress}}%"></div>
+            <div class="progress-thumb" style="left: {{progress}}%"></div>
             {% when None %}
             {% endmatch %}
         </div>
-        <span>
-            {% match status.duration %}
-            {% when Some(song_duration) %}
-            {{ song_duration|duration_m_s }}
-            {% when None %}
-            00:00
-            {% endmatch %}
-        </span>
+        <div class="progress-times">
+            <span>{% match status.elapsed %}{% when Some(song_elapsed) %}{{ song_elapsed|duration_m_s }}{% when None %}0:00{% endmatch %}</span>
+            <span>{% match status.duration %}{% when Some(song_duration) %}{{ song_duration|duration_m_s }}{% when None %}0:00{% endmatch %}</span>
+        </div>
+    </div>
+
+    <div class="np-controls">
+        <button class="icon-btn toggle {% if status.random %}on{% endif %}" hx-post="/control/toggle_random" hx-swap="none"
+            aria-pressed="{{status.random}}" title="Shuffle: {% if status.random %}on{% else %}off{% endif %}">
+            <i class="fa-solid fa-shuffle"></i>
+        </button>
+        <button class="icon-btn skip" {% if !status.has_prev %}disabled{% endif %} hx-post="/control/prev" hx-swap="none" aria-label="Previous" title="Previous">
+            <i class="fa-solid fa-backward-step"></i>
+        </button>
+        <button class="icon-btn play big" hx-swap="none"
+            {% match status.play_state %}
+            {% when mpd_client::responses::PlayState::Stopped %}hx-post="/control/play" aria-label="Play"
+            {% when mpd_client::responses::PlayState::Playing %}hx-post="/control/pause" aria-label="Pause"
+            {% when mpd_client::responses::PlayState::Paused %}hx-post="/control/unpause" aria-label="Play"
+            {% endmatch %}>
+            {% if status.is_playing() %}<i class="fa-solid fa-pause"></i>{% else %}<i class="fa-solid fa-play"></i>{% endif %}
+        </button>
+        <button class="icon-btn skip" {% if !status.has_next %}disabled{% endif %} hx-post="/control/next" hx-swap="none" aria-label="Next" title="Next">
+            <i class="fa-solid fa-forward-step"></i>
+        </button>
+        <button class="icon-btn toggle {% if status.repeat %}on{% endif %}" hx-post="/control/toggle_repeat" hx-swap="none"
+            aria-pressed="{{status.repeat}}" title="Repeat: {% if status.repeat %}on{% else %}off{% endif %}">
+            <i class="fa-solid fa-repeat"></i>
+        </button>
     </div>
 
     {% else %}
 
-    <h1 class="ellipsis">No song is playing</h1>
+    <div class="empty-state">
+        <i class="fa-solid fa-headphones"></i>
+        <p>Nothing is playing right now</p>
+        <a class="btn btn-primary" href="/library" hx-get="/library" hx-push-url="true" hx-target="#content">
+            <i class="fa-solid fa-compact-disc"></i><span>Browse library</span>
+        </a>
+    </div>
 
     {% endif %}
-
 </div>

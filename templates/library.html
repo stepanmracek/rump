@@ -4,15 +4,47 @@
 {% when None %}
 {% endmatch %}
 
-<input name="q" value="{{query}}" placeholder="search" hx-get="/library" hx-trigger="keyup changed delay:500ms" hx-push-url="true" hx-target="#artists" hx-select="#artists" hx-swap="outerHTML">
+<header class="page-header sticky">
+    <h1>Library</h1>
+    <label class="search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" name="q" value="{{query}}" placeholder="Search artists" autocomplete="off" spellcheck="false"
+            aria-label="Search artists"
+            hx-get="/library" hx-trigger="input changed delay:300ms, search" hx-push-url="true"
+            hx-target="#artists" hx-select="#artists" hx-swap="outerHTML">
+        <kbd>/</kbd>
+    </label>
+</header>
 
-<div id="artists" class="artists">
+<div id="artists">
+    {% if artists.len() > 1 %}
+    <nav class="letter-index" aria-label="Jump to letter">
+        {% for (letter, _vec) in artists %}
+        <a href="#letter-{{letter}}" data-jump>{{letter}}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+
+    {% if self.no_results() %}
+    <div class="empty-state">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <p>No artists match “{{query}}”</p>
+    </div>
+    {% endif %}
+
     {% for (letter, vec) in artists %}
-    <h1>{{letter}}</h1>
-    {% for artist in vec %}
-    <a href="#" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">
-        {{artist}}
-    </a>
-    {% endfor %}
+    <section class="artist-group">
+        {% if !letter.is_whitespace() %}
+        <h2 class="letter" id="letter-{{letter}}">{{letter}}</h2>
+        {% endif %}
+        <div class="artists">
+            {% for artist in vec %}
+            <a class="artist" href="/albums?artist={{artist|urlencode_strict}}" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">
+                <span class="avatar">{{artist|first_char}}</span>
+                <span class="ellipsis">{{artist}}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
     {% endfor %}
 </div>
