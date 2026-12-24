@@ -1,7 +1,6 @@
 use anyhow::Result;
 use bytes::{Bytes, BytesMut};
 use mpd_client::responses::PlayState;
-use std::io::Read;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
@@ -57,6 +56,10 @@ pub struct Song {
     pub title: String,
     pub year: Option<i32>,
 }
+
+/// Placeholder for albums without (readable) art. Embedded so it doesn't depend on the
+/// working directory the server was started from.
+const FALLBACK_COVER: &[u8] = include_bytes!("../assets/lp.png");
 
 /// Max size of one binary chunk requested from MPD (see `Mpd::connect`).
 const BINARY_LIMIT: usize = 4 * 1024 * 1024;
@@ -182,35 +185,32 @@ impl Mpd {
     }
 
     pub async fn album_art(&self, artist: &str, album: &str) -> Result<Bytes> {
-        let fallback = || {
-            let mut file = std::fs::File::open("assets/lp.png").unwrap();
-            let mut buf = vec![];
-            file.read_to_end(&mut buf).unwrap();
-            Bytes::from(buf)
-        };
+        let fallback = || Bytes::from_static(FALLBACK_COVER);
 
-        let url = self
+        let Some(url) = self
             .get_songs(artist, album)
             .await?
             .first()
-            .map(|first_song| first_song.url.clone());
-        if url.is_none() {
+            .map(|first_song| first_song.url.clone())
+        else {
             return Ok(fallback());
-        }
+        };
 
         let art = self
             .client
             .read()
             .await
-            .album_art(&url.unwrap())
+            .album_art(&url)
             .await?
-            .and_then(|(bytes, _)| scale_down_if_needed(bytes, 256).ok());
+            .and_then(|(bytes, _)| match scale_down_if_needed(bytes, 256) {
+                Ok(art) => Some(art),
+                Err(e) => {
+                    tracing::warn!("Unreadable album art for {artist} - {album}: {e}");
+                    None
+                }
+            });
 
-        if let Some(art) = art {
-            Ok(art)
-        } else {
-            Ok(fallback())
-        }
+        Ok(art.unwrap_or_else(fallback))
     }
 
     pub async fn get_albums(&self, artist: &str) -> Result<Vec<Album>> {

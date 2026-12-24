@@ -99,7 +99,13 @@ async fn background_color(
 
             match cover_bytes {
                 Ok(cover_bytes) => {
-                    let cover_img = image::load_from_memory(&cover_bytes).unwrap();
+                    let cover_img = match image::load_from_memory(&cover_bytes) {
+                        Ok(img) => img,
+                        Err(e) => {
+                            tracing::warn!("Can't decode album art for {key:?}: {e}");
+                            return t::Gradient::default();
+                        }
+                    };
                     let settings = dominant_color_rs::Settings {
                         img_size: 64,
                         max_iters: 50,
