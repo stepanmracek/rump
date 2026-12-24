@@ -6,6 +6,7 @@ mod mpd;
 mod routes;
 mod state;
 mod templates;
+mod text;
 
 use crate::cache::AlbumArtCache;
 use crate::mpd::Mpd;

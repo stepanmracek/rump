@@ -40,7 +40,6 @@
         <div class="artists">
             {% for artist in vec %}
             <a class="artist" href="/albums?artist={{artist|urlencode_strict}}" hx-get="/albums?artist={{artist|urlencode_strict}}" hx-push-url="true" hx-target="#content">
-                <span class="avatar">{{artist|first_char}}</span>
                 <span class="ellipsis">{{artist}}</span>
             </a>
             {% endfor %}

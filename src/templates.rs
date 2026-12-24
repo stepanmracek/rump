@@ -1,4 +1,5 @@
 use crate::mpd::{Album, Song, SongInQueue, Status};
+use crate::text;
 use askama::Template;
 use itertools::Itertools;
 
@@ -49,13 +50,16 @@ pub struct LibraryTemplate {
     pub query: String,
 }
 
-fn first_letter(s: &str) -> char {
-    s.chars()
-        .next()
-        .unwrap_or_default()
-        .to_uppercase()
-        .next()
-        .unwrap_or_default()
+/// Section an artist is listed under: its first letter without accents, uppercased
+/// ("Årabrot" → `A`), or `#` for names starting with a digit, punctuation or anything
+/// else that isn't a letter.
+const NON_LETTER_GROUP: char = '#';
+
+fn first_letter(folded: &str) -> char {
+    match folded.chars().next() {
+        Some(c) if c.is_alphabetic() => c.to_uppercase().next().unwrap_or(c),
+        _ => NON_LETTER_GROUP,
+    }
 }
 
 impl LibraryTemplate {
@@ -64,17 +68,29 @@ impl LibraryTemplate {
         artists_vec: Vec<String>,
         query: Option<String>,
     ) -> Self {
-        let mut artists_vec = artists_vec.clone();
-        artists_vec.sort_by_key(|a| a.to_lowercase());
+        // Sort accent-insensitively with `#` first; `group_by` only merges adjacent items.
+        let mut keyed = artists_vec
+            .into_iter()
+            .map(|artist| {
+                let folded = text::fold(&artist);
+                (first_letter(&folded), folded, artist)
+            })
+            .collect_vec();
+        keyed.sort_by(|(l1, f1, a1), (l2, f2, a2)| {
+            (*l1 != NON_LETTER_GROUP, f1, a1).cmp(&(*l2 != NON_LETTER_GROUP, f2, a2))
+        });
 
-        let artists = if artists_vec.len() <= 20 {
-            vec![(' ', artists_vec)]
+        let artists = if keyed.len() <= 20 {
+            vec![(
+                ' ',
+                keyed.into_iter().map(|(_, _, artist)| artist).collect(),
+            )]
         } else {
-            artists_vec
+            keyed
                 .into_iter()
-                .group_by(|artist| first_letter(artist))
+                .group_by(|(letter, _, _)| *letter)
                 .into_iter()
-                .map(|(key, group)| (key, group.collect_vec()))
+                .map(|(letter, group)| (letter, group.map(|(_, _, artist)| artist).collect()))
                 .collect_vec()
         };
         Self {
@@ -216,17 +232,70 @@ mod filters {
         Ok(format!("{}:{:0>2}", minutes, seconds))
     }
 
-    pub fn first_char<T: std::fmt::Display>(s: T) -> ::askama::Result<String> {
-        Ok(s.to_string()
-            .chars()
-            .find(|c| c.is_alphanumeric())
-            .map(|c| c.to_uppercase().collect())
-            .unwrap_or_else(|| "#".to_string()))
-    }
-
     pub fn datetime(unix_timestamp: &u64) -> ::askama::Result<String> {
         let secs = *unix_timestamp as i64;
         let datetime = DateTime::from_timestamp(secs, 0).ok_or(::askama::Error::Fmt(Error))?;
         Ok(format!("{}", datetime.format("%Y-%m-%d %H:%M UTC")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn groups(names: &[&str]) -> Vec<(char, Vec<String>)> {
+        // > 20 artists so the list is split into letter groups
+        let mut all: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+        all.extend((0..20).map(|i| format!("Zz{i:02}")));
+        LibraryTemplate::new(None, all, None).artists
+    }
+
+    #[test]
+    fn non_letters_share_one_group_listed_first() {
+        let g = groups(&[
+            "Amenra",
+            "-123 minut",
+            "108",
+            "...And You Will Know Us",
+            "~tilde",
+            "65daysofstatic",
+        ]);
+        assert_eq!(g[0].0, '#');
+        assert_eq!(
+            g[0].1,
+            [
+                "-123 minut",
+                "...And You Will Know Us",
+                "108",
+                "65daysofstatic",
+                "~tilde"
+            ]
+        );
+        assert_eq!(g[1], ('A', vec!["Amenra".to_string()]));
+        assert_eq!(g.iter().filter(|(k, _)| *k == '#').count(), 1);
+    }
+
+    #[test]
+    fn letters_are_grouped_ignoring_case_and_accents() {
+        let g = groups(&[
+            "alt-J",
+            "Archive",
+            "Årabrot",
+            "Architects",
+            "Ólafur Arnalds",
+            "Øystein Sevåg",
+            "Čechomor",
+            "Cult of Luna",
+        ]);
+        let group = |letter: char| {
+            g.iter()
+                .find(|(k, _)| *k == letter)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(group('A'), ["alt-J", "Årabrot", "Architects", "Archive"]);
+        assert_eq!(group('O'), ["Ólafur Arnalds", "Øystein Sevåg"]);
+        assert_eq!(group('C'), ["Čechomor", "Cult of Luna"]);
+        assert!(g.iter().all(|(k, _)| k.is_ascii() || *k == '#'));
     }
 }

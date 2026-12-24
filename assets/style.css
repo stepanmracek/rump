@@ -698,15 +698,15 @@ body.is-playing #navbar .brand i {
 
 .artists {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 2px 4px;
 }
 
 .artist {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 7px 10px 7px 7px;
+    min-height: 40px;
+    padding: 8px 12px;
     border-radius: var(--radius);
     color: var(--text-2);
     font-weight: 550;
@@ -718,27 +718,6 @@ body.is-playing #navbar .brand i {
 .artist:hover {
     color: var(--text);
     background: var(--surface-2);
-}
-
-.avatar {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--surface-2);
-    color: var(--text-2);
-    font-size: 13px;
-    font-weight: 800;
-    transition:
-        background-color 0.15s,
-        color 0.15s;
-}
-
-.artist:hover .avatar {
-    background: var(--accent);
-    color: #14141a;
 }
 
 @media (max-width: 480px) {

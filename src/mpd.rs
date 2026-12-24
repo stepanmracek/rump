@@ -228,15 +228,12 @@ impl Mpd {
         let cmd = mpd_client::commands::List::new(mpd_client::tag::Tag::Artist);
         let response = self.commands.read().await.command(cmd).await?;
 
-        let name_filter = name_filter.as_ref().map(|v| v.to_lowercase());
+        let name_filter = name_filter.as_deref().map(crate::text::fold);
         Ok(response
             .into_iter()
-            .filter(|artist| {
-                if let Some(name_filter) = &name_filter {
-                    artist.to_lowercase().contains(name_filter)
-                } else {
-                    true
-                }
+            .filter(|artist| match &name_filter {
+                Some(name_filter) => crate::text::fold(artist).contains(name_filter),
+                None => true,
             })
             .collect::<Vec<_>>())
     }
