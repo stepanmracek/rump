@@ -214,30 +214,33 @@ impl Mpd {
     }
 
     pub async fn get_albums(&self, artist: &str) -> Result<Vec<Album>> {
-        let response = self
-            .client
-            .read()
-            .await
-            .command(
-                mpd_client::commands::List::new(mpd_client::tag::Tag::Album).filter(
-                    mpd_client::filter::Filter::new(
-                        mpd_client::tag::Tag::Artist,
-                        mpd_client::filter::Operator::Equal,
-                        artist.replace("\"", "\\\""),
-                    ),
-                ),
-            )
-            .await?;
+        // One `find` for all of the artist's songs, grouped by album locally.
+        let cmd = mpd_client::commands::Find::new(mpd_client::filter::Filter::new(
+            mpd_client::tag::Tag::Artist,
+            mpd_client::filter::Operator::Equal,
+            artist.replace("\"", "\\\""),
+        ));
+        let songs = self.client.read().await.command(cmd).await?;
 
-        let album_names = response.into_iter().collect::<Vec<String>>();
-        let mut albums = vec![];
-        for album_name in album_names {
-            let songs = self.get_songs(artist, &album_name).await?;
-            let first_song = songs.first();
-            let year = first_song.and_then(|song| song.year);
-
-            albums.push(Album { album_name, year });
+        // album name -> ((disc, track) of the first track seen so far, year of that track)
+        let mut by_album: std::collections::BTreeMap<String, ((u64, u64), Option<i32>)> =
+            std::collections::BTreeMap::new();
+        for song in &songs {
+            let album_name = song.album().unwrap_or_default().to_string();
+            let number = song.number();
+            let year = get_single_tag_value(song, &mpd_client::tag::Tag::Date);
+            let entry = by_album.entry(album_name).or_insert((number, year));
+            // Take the year from the album's first track, matching `get_songs` ordering
+            // (ties keep MPD's order, like its stable sort).
+            if number < entry.0 {
+                *entry = (number, year);
+            }
         }
+
+        let mut albums = by_album
+            .into_iter()
+            .map(|(album_name, (_, year))| Album { album_name, year })
+            .collect::<Vec<_>>();
         albums.sort_by_key(|album| album.year);
         Ok(albums)
     }
