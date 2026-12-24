@@ -8,11 +8,11 @@
 
     {% match status.duration %}
     {% when Some(duration) %}
-    <div class="player-progress" id="player-progress"
+    <div class="player-progress" data-progress
         data-elapsed="{% match status.elapsed %}{% when Some(e) %}{{e}}{% when None %}0{% endmatch %}"
         data-duration="{{duration}}"
         data-playing="{{status.is_playing()}}">
-        <div style="width: {% match status.progress() %}{% when Some(p) %}{{p}}{% when None %}0{% endmatch %}%"></div>
+        <div data-progress-fill style="width: {% match status.progress() %}{% when Some(p) %}{{p}}{% when None %}0{% endmatch %}%"></div>
     </div>
     {% when None %}
     {% endmatch %}

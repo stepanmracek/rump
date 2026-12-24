@@ -25,7 +25,13 @@
         {% endmatch %}
     </div>
 
-    <div class="progress">
+    <div class="progress"
+        {% match status.duration %}{% when Some(song_duration) %}
+        data-progress
+        data-elapsed="{% match status.elapsed %}{% when Some(e) %}{{e}}{% when None %}0{% endmatch %}"
+        data-duration="{{song_duration}}"
+        data-playing="{{status.is_playing()}}"
+        {% when None %}{% endmatch %}>
         <div class="progress-track
             {% match status.duration %}{% when Some(song_duration) %} seekable"
             hx-post="/control/seek"
@@ -42,13 +48,13 @@
         >
             {% match status.progress() %}
             {% when Some(progress) %}
-            <div class="progress-fill" style="width: {{progress}}%"></div>
-            <div class="progress-thumb" style="left: {{progress}}%"></div>
+            <div class="progress-fill" data-progress-fill style="width: {{progress}}%"></div>
+            <div class="progress-thumb" data-progress-thumb style="left: {{progress}}%"></div>
             {% when None %}
             {% endmatch %}
         </div>
         <div class="progress-times">
-            <span>{% match status.elapsed %}{% when Some(song_elapsed) %}{{ song_elapsed|duration_m_s }}{% when None %}0:00{% endmatch %}</span>
+            <span data-progress-elapsed>{% match status.elapsed %}{% when Some(song_elapsed) %}{{ song_elapsed|duration_m_s }}{% when None %}0:00{% endmatch %}</span>
             <span>{% match status.duration %}{% when Some(song_duration) %}{{ song_duration|duration_m_s }}{% when None %}0:00{% endmatch %}</span>
         </div>
     </div>

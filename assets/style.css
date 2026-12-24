@@ -1159,7 +1159,7 @@ body.is-playing #navbar .brand i {
     border-radius: inherit;
     background: var(--text);
     pointer-events: none;
-    transition: width 0.5s linear;
+    transition: width 0.25s linear;
 }
 
 .progress-thumb {
@@ -1174,7 +1174,7 @@ body.is-playing #navbar .brand i {
     pointer-events: none;
     transform: scale(0);
     transition:
-        left 0.5s linear,
+        left 0.25s linear,
         transform 0.15s var(--ease);
 }
 

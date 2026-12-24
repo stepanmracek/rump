@@ -74,20 +74,39 @@
         }
     });
 
-    // ---- Player bar progress: interpolate between server updates --------
+    // ---- Progress: interpolate between server updates -------------------
+    // The server only pushes status on MPD events (play, pause, seek, song change...).
+    // Any element with [data-progress] carries the elapsed time at the moment it was
+    // rendered; we advance it locally while playing. A fresh render (or a morph, which
+    // drops the unknown data-t0 attribute) restarts the clock from the server's value.
+    const fmt = (secs) => {
+        const s = Math.max(0, Math.floor(secs));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    };
+
     function tick() {
-        const bar = document.getElementById("player-progress");
         const statusbar = document.getElementById("statusbar");
         document.body.classList.toggle("is-playing", statusbar?.dataset.playing === "true");
-        if (!bar) return;
-        if (!bar.dataset.t0) bar.dataset.t0 = String(performance.now());
-        const duration = parseFloat(bar.dataset.duration) || 0;
-        let elapsed = parseFloat(bar.dataset.elapsed) || 0;
-        if (bar.dataset.playing === "true") {
-            elapsed += (performance.now() - parseFloat(bar.dataset.t0)) / 1000;
+
+        const now = performance.now();
+        for (const el of document.querySelectorAll("[data-progress]")) {
+            if (!el.dataset.t0) el.dataset.t0 = String(now);
+            const duration = parseFloat(el.dataset.duration) || 0;
+            let elapsed = parseFloat(el.dataset.elapsed) || 0;
+            if (el.dataset.playing === "true") elapsed += (now - parseFloat(el.dataset.t0)) / 1000;
+            if (duration > 0) elapsed = Math.min(elapsed, duration);
+            const pct = (duration > 0 ? (elapsed / duration) * 100 : 0) + "%";
+
+            const fill = el.querySelector("[data-progress-fill]");
+            const thumb = el.querySelector("[data-progress-thumb]");
+            const text = el.querySelector("[data-progress-elapsed]");
+            if (fill) fill.style.width = pct;
+            if (thumb) thumb.style.left = pct;
+            if (text) {
+                const t = fmt(elapsed);
+                if (text.textContent !== t) text.textContent = t;
+            }
         }
-        const pct = duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0;
-        bar.firstElementChild.style.width = pct + "%";
     }
     setInterval(tick, 250);
 

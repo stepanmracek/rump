@@ -8,6 +8,8 @@ use axum::extract::ws::{WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
+use mpd_client::client::Subsystem;
+use tokio::sync::broadcast::error::RecvError;
 
 pub async fn get_now_playing(
     State(state): State<AppState>,
@@ -38,14 +40,27 @@ pub async fn get_now_playing_content(
     ws.on_upgrade(|socket| handle_ws_now_playing(state, socket))
 }
 
+/// Pushes the now-playing content whenever MPD reports a relevant change. Progress between
+/// updates is interpolated in the browser (see `assets/app.js`), so no polling is needed.
 async fn handle_ws_now_playing(state: AppState, mut socket: WebSocket) {
     let mpd = state.mpd;
+    let mut rx = state.event_tx.subscribe();
+
+    if send_now_playing_content(&mpd, &mut socket).await.is_err() {
+        return;
+    }
 
     loop {
-        if send_now_playing_content(&mpd, &mut socket).await.is_err() {
+        let refresh = match rx.recv().await {
+            Ok(Subsystem::Player | Subsystem::Queue | Subsystem::Options) => true,
+            Ok(_) => false,
+            // Missed some events; the current state is all we need anyway.
+            Err(RecvError::Lagged(_)) => true,
+            Err(RecvError::Closed) => return,
+        };
+        if refresh && send_now_playing_content(&mpd, &mut socket).await.is_err() {
             return;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
 }
 
