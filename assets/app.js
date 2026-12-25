@@ -35,6 +35,61 @@
     });
     document.addEventListener("htmx:sendError", () => toast("Can't reach the server", "error"));
 
+    // ---- Two-step confirm -------------------------------------------------
+    // <button data-confirm-twice="Clear 11 songs?" hx-...>: the first click only arms the
+    // button (it turns red and shows that label); a second click within ARM_MS sends the
+    // request. Clicking elsewhere, Esc or waiting disarms it. Replaces hx-confirm's
+    // browser dialog.
+    const ARM_MS = 3000;
+    const DOUBLE_CLICK_GUARD_MS = 400; // a fast double-click must not confirm
+
+    function disarm(btn) {
+        if (!btn.classList.contains("armed")) return;
+        clearTimeout(btn._disarmTimer);
+        btn.classList.remove("armed");
+        const label = btn.querySelector("span");
+        if (label && btn.dataset.label !== undefined) label.textContent = btn.dataset.label;
+    }
+    const disarmAll = (except) => {
+        for (const btn of document.querySelectorAll("[data-confirm-twice].armed")) {
+            if (btn !== except) disarm(btn);
+        }
+    };
+
+    // htmx fires htmx:confirm before every request; cancelling it stops the request.
+    document.addEventListener("htmx:confirm", (e) => {
+        const btn = e.detail.elt;
+        if (!btn?.dataset?.confirmTwice) return;
+        if (btn.classList.contains("armed")) {
+            if (performance.now() - btn._armedAt < DOUBLE_CLICK_GUARD_MS) {
+                e.preventDefault();
+                return;
+            }
+            disarm(btn); // second click: let the request through
+            return;
+        }
+        e.preventDefault();
+        disarmAll(btn);
+        const label = btn.querySelector("span");
+        if (label) {
+            btn.dataset.label = label.textContent;
+            label.textContent = btn.dataset.confirmTwice;
+        }
+        btn.style.setProperty("--arm-ms", ARM_MS + "ms");
+        btn.classList.add("armed");
+        btn._armedAt = performance.now();
+        btn._disarmTimer = setTimeout(() => disarm(btn), ARM_MS);
+    });
+    document.addEventListener(
+        "click",
+        (e) => {
+            for (const btn of document.querySelectorAll("[data-confirm-twice].armed")) {
+                if (!btn.contains(e.target)) disarm(btn);
+            }
+        },
+        true,
+    );
+
     // ---- Page navigation: loading bar, scroll reset, enter animation ----
     let pending = 0;
     const isPageNav = (e) => e.detail.target?.id === "content";
@@ -113,6 +168,7 @@
     // ---- Keyboard shortcuts ---------------------------------------------
     document.addEventListener("keydown", (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "Escape") disarmAll();
         const tag = document.activeElement?.tagName;
         const typing = tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable;
 

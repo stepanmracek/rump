@@ -220,6 +220,39 @@ button:disabled {
     color: var(--danger);
 }
 
+/* Two-step confirm (data-confirm-twice, see app.js): the next click goes through.
+   The bar along the bottom drains until the button disarms itself. */
+.btn.armed {
+    position: relative;
+    overflow: hidden;
+}
+
+.btn.armed,
+.btn.armed:hover:not(:disabled) {
+    background: var(--danger);
+    border-color: transparent;
+    color: #14141a;
+}
+
+.btn.armed::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: rgb(20 20 26 / 0.45);
+    transform-origin: left;
+    animation: arm-drain var(--arm-ms, 3s) linear forwards;
+}
+
+@keyframes arm-drain {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
 .btn.toggle.on {
     background: color-mix(in oklch, var(--accent) 22%, transparent);
     border-color: color-mix(in oklch, var(--accent) 45%, transparent);
@@ -510,6 +543,33 @@ body.is-playing #navbar .brand i {
 
     .page-header .btn span {
         display: none;
+    }
+
+    /* Labels are hidden here, so the confirm question shows in a bubble below the
+       button. The button keeps its size and place: the second tap lands where the
+       first one did. */
+    .page-header .btn.armed {
+        overflow: visible;
+    }
+
+    .page-header .btn.armed::after {
+        display: none;
+    }
+
+    .page-header .btn.armed span {
+        display: block;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 6;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--danger);
+        color: #14141a;
+        font-size: 13px;
+        white-space: nowrap;
+        box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+        pointer-events: none;
     }
 
     .page-header .btn {

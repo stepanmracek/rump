@@ -14,7 +14,8 @@
                 <i class="fa-solid fa-shuffle"></i><span>Shuffle</span>
             </button>
             <button class="btn btn-danger" {%if songs.is_empty() %}disabled{% endif %} hx-delete="/playlist/clear" hx-swap="none"
-                hx-confirm="Clear the whole queue?" data-toast="Queue cleared" title="Clear queue">
+                data-confirm-twice="Clear {{songs.len()}} {% if songs.len() == 1 %}song{% else %}songs{% endif %}?"
+                data-toast="Queue cleared" title="Clear queue">
                 <i class="fa-solid fa-trash-can"></i><span>Clear</span>
             </button>
         </div>
