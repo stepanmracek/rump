@@ -171,7 +171,7 @@ impl Color {
 
 #[derive(Template)]
 #[template(path = "playlist.html")]
-pub struct PlaylistTemplate {}
+pub struct PlaylistTemplate;
 
 #[derive(Template)]
 #[template(path = "playlist_songs.html")]
@@ -203,7 +203,7 @@ pub struct DatabaseUpdateStatusTemplate {
 
 #[derive(Template)]
 #[template(path = "now_playing.html")]
-pub struct NowPlayingTemplate {}
+pub struct NowPlayingTemplate;
 
 #[derive(Template)]
 #[template(path = "now_playing_content.html")]

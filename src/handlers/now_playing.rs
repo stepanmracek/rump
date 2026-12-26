@@ -15,7 +15,7 @@ pub async fn get_now_playing(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
-    let template = t::NowPlayingTemplate {};
+    let template = t::NowPlayingTemplate;
     render_page(&state.mpd, &headers, t::Tab::NowPlaying, template).await
 }
 

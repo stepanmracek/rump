@@ -60,7 +60,7 @@ pub async fn get_playlist(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
-    let template = t::PlaylistTemplate {};
+    let template = t::PlaylistTemplate;
     render_page(&state.mpd, &headers, t::Tab::Playlist, template).await
 }
 
