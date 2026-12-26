@@ -10,6 +10,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use mpd_client::client::Subsystem;
+use tokio::sync::broadcast::error::RecvError;
 
 pub async fn get_playlist_songs(
     State(state): State<AppState>,
@@ -39,19 +40,15 @@ async fn handle_ws_playlist(state: AppState, mut socket: WebSocket) {
         return;
     }
     loop {
-        let event = rx.recv().await;
-        if event.is_err() {
+        let refresh = match rx.recv().await {
+            Ok(Subsystem::Player | Subsystem::Queue | Subsystem::Options) => true,
+            Ok(_) => false,
+            // Missed some events; the current state is all we need anyway.
+            Err(RecvError::Lagged(_)) => true,
+            Err(RecvError::Closed) => return,
+        };
+        if refresh && send_playlist(&mpd, &mut socket).await.is_err() {
             return;
-        }
-        let event = event.unwrap();
-
-        match event {
-            Subsystem::Player | Subsystem::Queue | Subsystem::Options
-                if send_playlist(&mpd, &mut socket).await.is_err() =>
-            {
-                return;
-            }
-            _ => {}
         }
     }
 }

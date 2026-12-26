@@ -8,6 +8,7 @@ use axum::extract::State;
 use axum::response::IntoResponse;
 use mpd_client::client::Subsystem;
 use std::sync::Arc;
+use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::Mutex;
 
 pub async fn get_status(State(state): State<AppState>, ws: WebSocketUpgrade) -> impl IntoResponse {
@@ -33,26 +34,24 @@ async fn handle_ws_status(state: AppState, mut socket: WebSocket) {
     }
 
     loop {
-        let event = rx.recv().await;
-        if event.is_err() {
+        let refresh = match rx.recv().await {
+            Ok(Subsystem::Player | Subsystem::Queue | Subsystem::Options) => true,
+            Ok(_) => false,
+            // Missed some events; the current state is all we need anyway.
+            Err(RecvError::Lagged(_)) => true,
+            Err(RecvError::Closed) => return,
+        };
+        if refresh
+            && send_mpd_status(
+                &mut mpd,
+                state.album_art_cache.clone(),
+                &mut socket,
+                &mut last_background,
+            )
+            .await
+            .is_err()
+        {
             return;
-        }
-        let event = event.unwrap();
-
-        match event {
-            Subsystem::Player | Subsystem::Queue | Subsystem::Options
-                if send_mpd_status(
-                    &mut mpd,
-                    state.album_art_cache.clone(),
-                    &mut socket,
-                    &mut last_background,
-                )
-                .await
-                .is_err() =>
-            {
-                return;
-            }
-            _ => {}
         }
     }
 }
