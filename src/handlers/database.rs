@@ -27,7 +27,7 @@ pub async fn update_db(State(state): State<AppState>) -> Result<(), AppError> {
 }
 
 pub async fn update_status(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
-    let updating = state.mpd.get_status().await?.ubdating_db;
+    let updating = state.mpd.get_status().await?.updating_db;
     let template = t::DatabaseUpdateStatusTemplate { updating };
     Ok(template)
 }

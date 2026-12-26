@@ -22,7 +22,7 @@ pub struct Status {
     pub repeat: bool,
     pub random: bool,
     // pub consume: bool,
-    pub ubdating_db: bool,
+    pub updating_db: bool,
     pub elapsed: Option<f64>,
     pub duration: Option<f64>,
 }
@@ -370,7 +370,7 @@ impl Mpd {
             // consume: status.consume,
             repeat: status.repeat,
             random: status.random,
-            ubdating_db: status.update_job.is_some(),
+            updating_db: status.update_job.is_some(),
             elapsed,
             duration,
         })
