@@ -789,8 +789,54 @@ body.is-playing #navbar .brand i {
     background: var(--surface-2);
 }
 
+.album-hits {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 2px 4px;
+}
+
+.album-hit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 6px 12px 6px 6px;
+    border-radius: var(--radius);
+    transition: background-color 0.15s;
+}
+
+.album-hit:hover {
+    background: var(--surface-2);
+}
+
+.album-hit img {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: var(--surface-2);
+}
+
+.album-hit-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.album-hit-title {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.album-hit-artist {
+    color: var(--text-2);
+    font-size: 14px;
+}
+
 @media (max-width: 480px) {
-    .artists {
+    .artists,
+    .album-hits {
         grid-template-columns: 1fr;
     }
 }

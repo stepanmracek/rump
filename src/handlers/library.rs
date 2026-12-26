@@ -14,7 +14,11 @@ pub async fn get_library(
 ) -> Result<impl IntoResponse, AppError> {
     let query = artists_search_query.q;
     let artists = state.mpd.get_artists(&query).await?;
-    let template = t::LibraryTemplate::new(artists, query);
+    let albums = match &query {
+        Some(query) => state.mpd.search_albums(query).await?,
+        None => Vec::new(),
+    };
+    let template = t::LibraryTemplate::new(artists, albums, query);
     render_page(&state.mpd, &headers, t::Tab::Library, template).await
 }
 

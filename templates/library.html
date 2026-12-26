@@ -2,8 +2,8 @@
     <h1>Library</h1>
     <label class="search">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="search" name="q" value="{{query}}" placeholder="Search artists" autocomplete="off" spellcheck="false"
-            aria-label="Search artists"
+        <input type="search" name="q" value="{{query}}" placeholder="Search artists &amp; albums" autocomplete="off" spellcheck="false"
+            aria-label="Search artists and albums"
             hx-get="/library" hx-trigger="input changed delay:300ms, search" hx-push-url="true"
             hx-target="#artists" hx-select="#artists" hx-swap="outerHTML">
         <kbd>/</kbd>
@@ -22,14 +22,17 @@
     {% if self.no_results() %}
     <div class="empty-state">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <p>No artists match “{{query}}”</p>
+        <p>No artists or albums match “{{query}}”</p>
     </div>
     {% endif %}
 
     {% for (letter, vec) in artists %}
+    {% if !vec.is_empty() %}
     <section class="artist-group">
         {% if !letter.is_whitespace() %}
         <h2 class="letter" id="letter-{{letter}}">{{letter}}</h2>
+        {% else if !albums.is_empty() %}
+        <h2 class="letter">Artists</h2>
         {% endif %}
         <div class="artists">
             {% for artist in vec %}
@@ -39,5 +42,26 @@
             {% endfor %}
         </div>
     </section>
+    {% endif %}
     {% endfor %}
+
+    {% if !albums.is_empty() %}
+    <section class="artist-group">
+        <h2 class="letter">Albums</h2>
+        <div class="album-hits">
+            {% for hit in albums %}
+            {% let artist_q = hit.artist|urlencode_strict %}
+            {% let album_q = hit.album_name|urlencode_strict %}
+            <a class="album-hit" href="/songs?artist={{artist_q}}&album={{album_q}}"
+                hx-get="/songs?artist={{artist_q}}&album={{album_q}}" hx-push-url="true" hx-target="#content">
+                <img src="/cover?artist={{artist_q}}&album={{album_q}}" alt="" loading="lazy">
+                <span class="album-hit-text">
+                    <span class="album-hit-title ellipsis">{{hit.album_name}}</span>
+                    <span class="album-hit-artist ellipsis">{{hit.artist}}</span>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </div>

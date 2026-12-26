@@ -10,6 +10,12 @@ pub struct Album {
     pub year: Option<i32>,
 }
 
+/// An album found by library search, with the artist it is listed under.
+pub struct AlbumHit {
+    pub artist: String,
+    pub album_name: String,
+}
+
 pub struct Status {
     pub title: Option<String>,
     pub artist: Option<String>,
@@ -236,6 +242,31 @@ impl Mpd {
                 None => true,
             })
             .collect::<Vec<_>>())
+    }
+
+    /// Albums whose title contains `query`, ignoring case and accents.
+    pub async fn search_albums(&self, query: &str) -> Result<Vec<AlbumHit>> {
+        let query = crate::text::fold(query);
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+        // One `list album group artist` for the whole library, filtered locally.
+        let cmd = mpd_client::commands::List::new(mpd_client::tag::Tag::Album)
+            .group_by([mpd_client::tag::Tag::Artist]);
+        let response = self.commands.read().await.command(cmd).await?;
+
+        let mut hits = response
+            .grouped_values()
+            .filter(|(album, _)| !album.is_empty() && crate::text::fold(album).contains(&query))
+            .map(|(album, [artist])| AlbumHit {
+                artist: artist.to_string(),
+                album_name: album.to_string(),
+            })
+            .collect::<Vec<_>>();
+        hits.sort_by_cached_key(|hit| {
+            (crate::text::fold(&hit.album_name), crate::text::fold(&hit.artist))
+        });
+        Ok(hits)
     }
 
     pub async fn get_songs(&self, artist: &str, album: &str) -> Result<Vec<Song>> {

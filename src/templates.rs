@@ -1,4 +1,4 @@
-use crate::mpd::{Album, Song, SongInQueue, Status};
+use crate::mpd::{Album, AlbumHit, Song, SongInQueue, Status};
 use crate::text;
 use askama::Template;
 use itertools::Itertools;
@@ -62,6 +62,7 @@ pub struct HtmxResponse<P: std::fmt::Display> {
 #[template(path = "library.html")]
 pub struct LibraryTemplate {
     pub artists: Vec<(char, Vec<String>)>,
+    pub albums: Vec<AlbumHit>,
     pub query: String,
 }
 
@@ -78,7 +79,7 @@ fn first_letter(folded: &str) -> char {
 }
 
 impl LibraryTemplate {
-    pub fn new(artists_vec: Vec<String>, query: Option<String>) -> Self {
+    pub fn new(artists_vec: Vec<String>, albums: Vec<AlbumHit>, query: Option<String>) -> Self {
         // Sort accent-insensitively with `#` first; `group_by` only merges adjacent items.
         let mut keyed = artists_vec
             .into_iter()
@@ -106,12 +107,17 @@ impl LibraryTemplate {
         };
         Self {
             artists,
+            albums,
             query: query.unwrap_or_default(),
         }
     }
 
-    pub fn no_results(&self) -> bool {
+    pub fn no_artists(&self) -> bool {
         self.artists.iter().all(|(_, artists)| artists.is_empty())
+    }
+
+    pub fn no_results(&self) -> bool {
+        self.no_artists() && self.albums.is_empty()
     }
 }
 
