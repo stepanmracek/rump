@@ -264,7 +264,10 @@ impl Mpd {
             })
             .collect::<Vec<_>>();
         hits.sort_by_cached_key(|hit| {
-            (crate::text::fold(&hit.album_name), crate::text::fold(&hit.artist))
+            (
+                crate::text::fold(&hit.album_name),
+                crate::text::fold(&hit.artist),
+            )
         });
         Ok(hits)
     }

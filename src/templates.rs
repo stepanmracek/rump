@@ -256,7 +256,7 @@ mod tests {
         // > 20 artists so the list is split into letter groups
         let mut all: Vec<String> = names.iter().map(|s| s.to_string()).collect();
         all.extend((0..20).map(|i| format!("Zz{i:02}")));
-        LibraryTemplate::new(all, None).artists
+        LibraryTemplate::new(all, vec![], None).artists
     }
 
     #[test]
