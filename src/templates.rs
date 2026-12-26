@@ -3,33 +3,11 @@ use crate::text;
 use askama::Template;
 use itertools::Itertools;
 
-pub enum Page {
-    Library(LibraryTemplate),
-    Albums(AlbumsTemplate),
-    Songs(AlbumSongsTemplate),
-    NowPlaying(NowPlayingTemplate),
-    Database(DatabaseTemplate),
-    Playlist(PlaylistTemplate),
-}
-
-impl std::fmt::Display for Page {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Page::Library(p) => p.fmt(f),
-            Page::Albums(p) => p.fmt(f),
-            Page::Songs(p) => p.fmt(f),
-            Page::NowPlaying(p) => p.fmt(f),
-            Page::Database(p) => p.fmt(f),
-            Page::Playlist(p) => p.fmt(f),
-        }
-    }
-}
-
 #[derive(Template)]
 #[template(path = "index.html")]
-pub struct IndexTemplate {
+pub struct IndexTemplate<P: std::fmt::Display> {
     pub error: Option<String>,
-    pub page: Page,
+    pub page: P,
     pub tabs: TabsTemplate,
 }
 

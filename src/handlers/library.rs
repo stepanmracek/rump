@@ -25,7 +25,7 @@ pub async fn get_library(
     } else {
         let index = render_index(
             &state.mpd,
-            t::Page::Library(t::LibraryTemplate::new(None, artists, query)),
+            t::LibraryTemplate::new(None, artists, query),
             tabs,
         )
         .await?;
@@ -54,11 +54,11 @@ pub async fn get_albums(
     } else {
         let index = render_index(
             &state.mpd,
-            t::Page::Albums(t::AlbumsTemplate {
+            t::AlbumsTemplate {
                 tabs: None,
                 artist: query.artist,
                 albums,
-            }),
+            },
             tabs,
         )
         .await?;
@@ -88,12 +88,12 @@ pub async fn get_songs(
     } else {
         let index = render_index(
             &state.mpd,
-            t::Page::Songs(t::AlbumSongsTemplate {
+            t::AlbumSongsTemplate {
                 tabs: None,
                 artist: q.artist,
                 album: q.album,
                 songs,
-            }),
+            },
             tabs,
         )
         .await?;
@@ -101,9 +101,9 @@ pub async fn get_songs(
     }
 }
 
-pub async fn render_index(
+pub async fn render_index<P: std::fmt::Display>(
     mpd: &Mpd,
-    page: t::Page,
+    page: P,
     tabs: t::TabsTemplate,
 ) -> Result<impl IntoResponse, AppError> {
     let error = mpd.stats().await.err().map(|e| e.to_string());

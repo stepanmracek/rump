@@ -28,11 +28,11 @@ pub async fn get_database(
     } else {
         let index = render_index(
             &state.mpd,
-            t::Page::Database(t::DatabaseTemplate {
+            t::DatabaseTemplate {
                 tabs: None,
                 mpd_addr,
                 stats,
-            }),
+            },
             tabs,
         )
         .await?;

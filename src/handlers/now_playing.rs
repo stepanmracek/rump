@@ -23,12 +23,7 @@ pub async fn get_now_playing(
     if headers.contains_key("HX-Request") {
         Ok(t::NowPlayingTemplate { tabs: Some(tabs) }.into_response())
     } else {
-        let index = render_index(
-            &state.mpd,
-            t::Page::NowPlaying(t::NowPlayingTemplate { tabs: None }),
-            tabs,
-        )
-        .await?;
+        let index = render_index(&state.mpd, t::NowPlayingTemplate { tabs: None }, tabs).await?;
         Ok(index.into_response())
     }
 }

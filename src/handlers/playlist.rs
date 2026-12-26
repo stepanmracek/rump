@@ -68,12 +68,7 @@ pub async fn get_playlist(
     if headers.contains_key("HX-Request") {
         Ok(t::PlaylistTemplate { tabs: Some(tabs) }.into_response())
     } else {
-        let index = render_index(
-            &state.mpd,
-            t::Page::Playlist(t::PlaylistTemplate { tabs: None }),
-            tabs,
-        )
-        .await?;
+        let index = render_index(&state.mpd, t::PlaylistTemplate { tabs: None }, tabs).await?;
         Ok(index.into_response())
     }
 }
