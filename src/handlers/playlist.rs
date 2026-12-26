@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::handlers::library::render_index;
+use crate::handlers::library::render_page;
 use crate::models::{ArtistAlbumQuery, SongIdQuery, UrlQuery};
 use crate::mpd::Mpd;
 use crate::state::AppState;
@@ -64,13 +64,8 @@ pub async fn get_playlist(
         playlist_active: true,
         ..Default::default()
     };
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::PlaylistTemplate { tabs: Some(tabs) }.into_response())
-    } else {
-        let index = render_index(&state.mpd, t::PlaylistTemplate { tabs: None }, tabs).await?;
-        Ok(index.into_response())
-    }
+    let template = t::PlaylistTemplate {};
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
 pub async fn clear_playlist(State(state): State<AppState>) -> Result<(), AppError> {

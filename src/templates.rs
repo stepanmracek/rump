@@ -21,9 +21,15 @@ pub struct TabsTemplate {
 }
 
 #[derive(Template)]
+#[template(source = "{{ tabs|e(\"none\") }}{{ page|e(\"none\") }}", ext = "html")]
+pub struct HtmxResponse<P: std::fmt::Display> {
+    pub tabs: TabsTemplate,
+    pub page: P,
+}
+
+#[derive(Template)]
 #[template(path = "library.html")]
 pub struct LibraryTemplate {
-    pub tabs: Option<TabsTemplate>,
     pub artists: Vec<(char, Vec<String>)>,
     pub query: String,
 }
@@ -41,11 +47,7 @@ fn first_letter(folded: &str) -> char {
 }
 
 impl LibraryTemplate {
-    pub fn new(
-        tabs: Option<TabsTemplate>,
-        artists_vec: Vec<String>,
-        query: Option<String>,
-    ) -> Self {
+    pub fn new(artists_vec: Vec<String>, query: Option<String>) -> Self {
         // Sort accent-insensitively with `#` first; `group_by` only merges adjacent items.
         let mut keyed = artists_vec
             .into_iter()
@@ -72,7 +74,6 @@ impl LibraryTemplate {
                 .collect_vec()
         };
         Self {
-            tabs,
             artists,
             query: query.unwrap_or_default(),
         }
@@ -86,7 +87,6 @@ impl LibraryTemplate {
 #[derive(Template)]
 #[template(path = "albums.html")]
 pub struct AlbumsTemplate {
-    pub tabs: Option<TabsTemplate>,
     pub artist: String,
     pub albums: Vec<Album>,
 }
@@ -140,9 +140,7 @@ impl Color {
 
 #[derive(Template)]
 #[template(path = "playlist.html")]
-pub struct PlaylistTemplate {
-    pub tabs: Option<TabsTemplate>,
-}
+pub struct PlaylistTemplate {}
 
 #[derive(Template)]
 #[template(path = "playlist_songs.html")]
@@ -154,7 +152,6 @@ pub struct PlaylistSongsTemplate {
 #[derive(Template)]
 #[template(path = "album_songs.html")]
 pub struct AlbumSongsTemplate {
-    pub tabs: Option<TabsTemplate>,
     pub artist: String,
     pub album: String,
     pub songs: Vec<Song>,
@@ -163,7 +160,6 @@ pub struct AlbumSongsTemplate {
 #[derive(Template)]
 #[template(path = "database.html")]
 pub struct DatabaseTemplate {
-    pub tabs: Option<TabsTemplate>,
     pub mpd_addr: String,
     pub stats: mpd_client::responses::Stats,
 }
@@ -176,9 +172,7 @@ pub struct DatabaseUpdateStatusTemplate {
 
 #[derive(Template)]
 #[template(path = "now_playing.html")]
-pub struct NowPlayingTemplate {
-    pub tabs: Option<TabsTemplate>,
-}
+pub struct NowPlayingTemplate {}
 
 #[derive(Template)]
 #[template(path = "now_playing_content.html")]
@@ -225,7 +219,7 @@ mod tests {
         // > 20 artists so the list is split into letter groups
         let mut all: Vec<String> = names.iter().map(|s| s.to_string()).collect();
         all.extend((0..20).map(|i| format!("Zz{i:02}")));
-        LibraryTemplate::new(None, all, None).artists
+        LibraryTemplate::new(all, None).artists
     }
 
     #[test]

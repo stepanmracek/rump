@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::handlers::library::render_index;
+use crate::handlers::library::render_page;
 use crate::mpd;
 use crate::state::AppState;
 use crate::templates as t;
@@ -17,27 +17,8 @@ pub async fn get_database(
         ..Default::default()
     };
     let mpd_addr = mpd::mpd_addr();
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::DatabaseTemplate {
-            tabs: Some(tabs),
-            mpd_addr,
-            stats,
-        }
-        .into_response())
-    } else {
-        let index = render_index(
-            &state.mpd,
-            t::DatabaseTemplate {
-                tabs: None,
-                mpd_addr,
-                stats,
-            },
-            tabs,
-        )
-        .await?;
-        Ok(index.into_response())
-    }
+    let template = t::DatabaseTemplate { mpd_addr, stats };
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
 pub async fn update_db(State(state): State<AppState>) -> Result<(), AppError> {

@@ -1,9 +1,3 @@
-{% match tabs %}
-{% when Some(tabs) %}
-{{ tabs|e("none") }}
-{% when None %}
-{% endmatch %}
-
 <header class="page-header">
     <a class="back" href="/library" hx-get="/library" hx-push-url="true" hx-target="#content">
         <i class="fa-solid fa-arrow-left"></i><span>Library</span>

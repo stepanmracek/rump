@@ -19,18 +19,8 @@ pub async fn get_library(
 
     let query = artists_search_query.q;
     let artists = state.mpd.get_artists(&query).await?;
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::LibraryTemplate::new(Some(tabs), artists, query).into_response())
-    } else {
-        let index = render_index(
-            &state.mpd,
-            t::LibraryTemplate::new(None, artists, query),
-            tabs,
-        )
-        .await?;
-        Ok(index.into_response())
-    }
+    let template = t::LibraryTemplate::new(artists, query);
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
 pub async fn get_albums(
@@ -43,27 +33,11 @@ pub async fn get_albums(
         library_active: true,
         ..Default::default()
     };
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::AlbumsTemplate {
-            tabs: Some(tabs),
-            artist: query.artist,
-            albums,
-        }
-        .into_response())
-    } else {
-        let index = render_index(
-            &state.mpd,
-            t::AlbumsTemplate {
-                tabs: None,
-                artist: query.artist,
-                albums,
-            },
-            tabs,
-        )
-        .await?;
-        Ok(index.into_response())
-    }
+    let template = t::AlbumsTemplate {
+        artist: query.artist,
+        albums,
+    };
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
 pub async fn get_songs(
@@ -76,38 +50,26 @@ pub async fn get_songs(
         library_active: true,
         ..Default::default()
     };
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::AlbumSongsTemplate {
-            tabs: Some(tabs),
-            artist: q.artist,
-            album: q.album,
-            songs,
-        }
-        .into_response())
-    } else {
-        let index = render_index(
-            &state.mpd,
-            t::AlbumSongsTemplate {
-                tabs: None,
-                artist: q.artist,
-                album: q.album,
-                songs,
-            },
-            tabs,
-        )
-        .await?;
-        Ok(index.into_response())
-    }
+    let template = t::AlbumSongsTemplate {
+        artist: q.artist,
+        album: q.album,
+        songs,
+    };
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
-pub async fn render_index<P: std::fmt::Display>(
+pub async fn render_page<P: std::fmt::Display>(
     mpd: &Mpd,
-    page: P,
+    headers: &HeaderMap,
     tabs: t::TabsTemplate,
+    page: P,
 ) -> Result<impl IntoResponse, AppError> {
-    let error = mpd.stats().await.err().map(|e| e.to_string());
-    Ok(t::IndexTemplate { error, page, tabs })
+    if headers.contains_key("HX-Request") {
+        Ok(t::HtmxResponse { tabs, page }.into_response())
+    } else {
+        let error = mpd.stats().await.err().map(|e| e.to_string());
+        Ok(t::IndexTemplate { error, page, tabs }.into_response())
+    }
 }
 
 pub async fn get_index(

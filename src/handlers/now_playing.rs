@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::handlers::library::render_index;
+use crate::handlers::library::render_page;
 use crate::mpd::Mpd;
 use crate::state::AppState;
 use crate::templates as t;
@@ -19,13 +19,8 @@ pub async fn get_now_playing(
         now_playing_active: true,
         ..Default::default()
     };
-
-    if headers.contains_key("HX-Request") {
-        Ok(t::NowPlayingTemplate { tabs: Some(tabs) }.into_response())
-    } else {
-        let index = render_index(&state.mpd, t::NowPlayingTemplate { tabs: None }, tabs).await?;
-        Ok(index.into_response())
-    }
+    let template = t::NowPlayingTemplate {};
+    render_page(&state.mpd, &headers, tabs, template).await
 }
 
 pub async fn get_now_playing_content(

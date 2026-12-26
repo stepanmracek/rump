@@ -1,9 +1,3 @@
-{% match tabs %}
-{% when Some(tabs) %}
-{{ tabs|e("none") }}
-{% when None %}
-{% endmatch %}
-
 <div hx-ext="ws" ws-connect="/playlist/songs"></div>
 <div id="playlist-songs">
     <header class="page-header"><h1>Queue</h1></header>

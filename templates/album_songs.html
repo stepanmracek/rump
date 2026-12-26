@@ -1,9 +1,3 @@
-{% match tabs %}
-{% when Some(tabs) %}
-{{ tabs|e("none") }}
-{% when None %}
-{% endmatch %}
-
 {% let artist_q = artist|urlencode_strict %}
 {% let album_q = album|urlencode_strict %}
 
