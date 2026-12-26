@@ -11,6 +11,14 @@ pub struct IndexTemplate<P: std::fmt::Display> {
     pub tabs: TabsTemplate,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Library,
+    Playlist,
+    NowPlaying,
+    Database,
+}
+
 #[derive(Template, Default)]
 #[template(path = "tabs.html")]
 pub struct TabsTemplate {
@@ -20,29 +28,25 @@ pub struct TabsTemplate {
     now_playing_active: bool,
 }
 
-impl TabsTemplate {
-    pub fn library() -> Self {
-        Self {
-            library_active: true,
-            ..Default::default()
-        }
-    }
-    pub fn playlist() -> Self {
-        Self {
-            playlist_active: true,
-            ..Default::default()
-        }
-    }
-    pub fn database() -> Self {
-        Self {
-            database_active: true,
-            ..Default::default()
-        }
-    }
-    pub fn now_playing() -> Self {
-        Self {
-            now_playing_active: true,
-            ..Default::default()
+impl From<Tab> for TabsTemplate {
+    fn from(tab: Tab) -> Self {
+        match tab {
+            Tab::Library => Self {
+                library_active: true,
+                ..Default::default()
+            },
+            Tab::Playlist => Self {
+                playlist_active: true,
+                ..Default::default()
+            },
+            Tab::NowPlaying => Self {
+                now_playing_active: true,
+                ..Default::default()
+            },
+            Tab::Database => Self {
+                database_active: true,
+                ..Default::default()
+            },
         }
     }
 }

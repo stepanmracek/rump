@@ -12,11 +12,10 @@ pub async fn get_library(
     Query(artists_search_query): Query<GenericQuery>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
-    let tabs = t::TabsTemplate::library();
     let query = artists_search_query.q;
     let artists = state.mpd.get_artists(&query).await?;
     let template = t::LibraryTemplate::new(artists, query);
-    render_page(&state.mpd, &headers, tabs, template).await
+    render_page(&state.mpd, &headers, t::Tab::Library, template).await
 }
 
 pub async fn get_albums(
@@ -25,12 +24,11 @@ pub async fn get_albums(
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
     let albums = state.mpd.get_albums(&query.artist).await?;
-    let tabs = t::TabsTemplate::library();
     let template = t::AlbumsTemplate {
         artist: query.artist,
         albums,
     };
-    render_page(&state.mpd, &headers, tabs, template).await
+    render_page(&state.mpd, &headers, t::Tab::Library, template).await
 }
 
 pub async fn get_songs(
@@ -39,21 +37,21 @@ pub async fn get_songs(
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
     let songs = state.mpd.get_songs(&q.artist, &q.album).await?;
-    let tabs = t::TabsTemplate::library();
     let template = t::AlbumSongsTemplate {
         artist: q.artist,
         album: q.album,
         songs,
     };
-    render_page(&state.mpd, &headers, tabs, template).await
+    render_page(&state.mpd, &headers, t::Tab::Library, template).await
 }
 
 pub async fn render_page<P: std::fmt::Display>(
     mpd: &Mpd,
     headers: &HeaderMap,
-    tabs: t::TabsTemplate,
+    tab: t::Tab,
     page: P,
 ) -> Result<impl IntoResponse, AppError> {
+    let tabs = t::TabsTemplate::from(tab);
     if headers.contains_key("HX-Request") {
         Ok(t::HtmxResponse { tabs, page }.into_response())
     } else {

@@ -60,9 +60,8 @@ pub async fn get_playlist(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
-    let tabs = t::TabsTemplate::playlist();
     let template = t::PlaylistTemplate {};
-    render_page(&state.mpd, &headers, tabs, template).await
+    render_page(&state.mpd, &headers, t::Tab::Playlist, template).await
 }
 
 pub async fn clear_playlist(State(state): State<AppState>) -> Result<(), AppError> {

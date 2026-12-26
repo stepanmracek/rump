@@ -12,10 +12,9 @@ pub async fn get_database(
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
     let stats = state.mpd.stats().await?;
-    let tabs = t::TabsTemplate::database();
     let mpd_addr = mpd::mpd_addr();
     let template = t::DatabaseTemplate { mpd_addr, stats };
-    render_page(&state.mpd, &headers, tabs, template).await
+    render_page(&state.mpd, &headers, t::Tab::Database, template).await
 }
 
 pub async fn update_db(State(state): State<AppState>) -> Result<(), AppError> {
