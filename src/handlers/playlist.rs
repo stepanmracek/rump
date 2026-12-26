@@ -60,10 +60,7 @@ pub async fn get_playlist(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, AppError> {
-    let tabs = t::TabsTemplate {
-        playlist_active: true,
-        ..Default::default()
-    };
+    let tabs = t::TabsTemplate::playlist();
     let template = t::PlaylistTemplate {};
     render_page(&state.mpd, &headers, tabs, template).await
 }

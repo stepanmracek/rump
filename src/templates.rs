@@ -14,10 +14,37 @@ pub struct IndexTemplate<P: std::fmt::Display> {
 #[derive(Template, Default)]
 #[template(path = "tabs.html")]
 pub struct TabsTemplate {
-    pub library_active: bool,
-    pub playlist_active: bool,
-    pub database_active: bool,
-    pub now_playing_active: bool,
+    library_active: bool,
+    playlist_active: bool,
+    database_active: bool,
+    now_playing_active: bool,
+}
+
+impl TabsTemplate {
+    pub fn library() -> Self {
+        Self {
+            library_active: true,
+            ..Default::default()
+        }
+    }
+    pub fn playlist() -> Self {
+        Self {
+            playlist_active: true,
+            ..Default::default()
+        }
+    }
+    pub fn database() -> Self {
+        Self {
+            database_active: true,
+            ..Default::default()
+        }
+    }
+    pub fn now_playing() -> Self {
+        Self {
+            now_playing_active: true,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Template)]
