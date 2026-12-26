@@ -1,5 +1,5 @@
+use super::render_page;
 use crate::error::AppError;
-use crate::handlers::library::render_page;
 use crate::mpd::Mpd;
 use crate::state::AppState;
 use crate::templates as t;

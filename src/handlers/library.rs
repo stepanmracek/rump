@@ -1,6 +1,6 @@
+use super::render_page;
 use crate::error::AppError;
 use crate::models::{ArtistAlbumQuery, ArtistQuery, GenericQuery};
-use crate::mpd::Mpd;
 use crate::state::AppState;
 use crate::templates as t;
 use axum::extract::{Query, State};
@@ -43,21 +43,6 @@ pub async fn get_songs(
         songs,
     };
     render_page(&state.mpd, &headers, t::Tab::Library, template).await
-}
-
-pub async fn render_page<P: std::fmt::Display>(
-    mpd: &Mpd,
-    headers: &HeaderMap,
-    tab: t::Tab,
-    page: P,
-) -> Result<impl IntoResponse, AppError> {
-    let tabs = t::TabsTemplate::from(tab);
-    if headers.contains_key("HX-Request") {
-        Ok(t::HtmxResponse { tabs, page }.into_response())
-    } else {
-        let error = mpd.stats().await.err().map(|e| e.to_string());
-        Ok(t::IndexTemplate { error, page, tabs }.into_response())
-    }
 }
 
 pub async fn get_index(
