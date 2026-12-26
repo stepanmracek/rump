@@ -106,6 +106,15 @@ body {
             "player"
             "nav";
     }
+
+    /* No current song: the player bar would be empty, so give its row to the content. */
+    body:has(#statusbar[data-has-song="false"]) {
+        --player-h: 0px;
+    }
+
+    #statusbar[data-has-song="false"] {
+        display: none;
+    }
 }
 
 ::selection {
